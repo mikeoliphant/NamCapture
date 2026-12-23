@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+	  The plugin as an application, for working on its editor: AudioPlugSharp's standalone host running the plugin built
+	  into it (StandaloneHost.ForPlugin). It has no transport, so it can't capture: that needs a DAW.
+	-->
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<!-- Every method compiled once, fully optimized: tiering can cause dropouts at small buffer sizes -->
+		<TieredCompilation>false</TieredCompilation>
+	</PropertyGroup>
+	<ItemGroup>
+		<PackageReference Include="AudioPlugSharpStandalone" Version="$(AudioPlugSharpVersion)" />
+		<ProjectReference Include="..\NamCapturePlugin\NamCapturePlugin.csproj" />
+	</ItemGroup>
+</Project>

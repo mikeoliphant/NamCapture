@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+	  The capture plugin. Each build makes the DAW bundles in the output folder, clap/NamCapturePlugin and
+	  vst3/NamCapturePlugin.vst3 (the AudioPlugSharpBridge package).
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>NamCapture</RootNamespace>
+		<!-- The plugin's version (PluginVersion reads it) -->
+		<Version>0.1.0</Version>
+		<TieredCompilation>false</TieredCompilation>
+		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+		<!-- Loaded by the AudioPlugSharp CLAP/VST3 adapters: needs a .deps.json listing every dependency -->
+		<EnableDynamicLoading>true</EnableDynamicLoading>
+	</PropertyGroup>
+	<ItemGroup>
+		<!-- AudioPlugSharp (through the bridge, which makes the DAW bundles and provides the one shared AudioPlugSharp.dll
+		     at run time) and its UILayout editor glue, which brings UILayout.OpenGL -->
+		<PackageReference Include="AudioPlugSharpBridge" Version="$(AudioPlugSharpVersion)" />
+		<PackageReference Include="AudioPlugSharpUILayout" Version="$(AudioPlugSharpVersion)" />
+	</ItemGroup>
+	<ItemGroup>
+		<!-- Captures' WAV files, and the training signal converted to a project's sample rate -->
+		<PackageReference Include="AudioDecode" Version="$(AudioDecodeVersion)" />
+		<PackageReference Include="AudioDsp" Version="$(AudioDspVersion)" />
+	</ItemGroup>
+	<ItemGroup>
+		<!-- Running nam-cpu-trainer, and showing its progress. Its license is GPL-3.0-only. -->
+		<ProjectReference Include="$(NamCpuTrainerDir)gui/NamTrainerShared/NamTrainerShared.csproj" />
+	</ItemGroup>
+	<ItemGroup>
+		<!-- Temporary: see Directory.Build.props -->
+		<ProjectReference Include="$(UILayoutDir)UILayout.OpenGL/UILayout.OpenGL.csproj" />
+	</ItemGroup>
+</Project>

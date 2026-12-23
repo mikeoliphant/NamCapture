@@ -1,0 +1,51 @@
+# NAM Capture
+
+A plugin (CLAP and VST3, Windows and Linux) for capturing a chain of plugins in a DAW, to train a [NAM](https://github.com/sdatkinson/neural-amp-modeler) model on with [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer).
+
+It's an early version. It needs nam-cpu-trainer installed. It can download NAM's standard (v3) training signal for you.
+
+# Capturing and training
+
+1. Put the plugins to capture on a track, then **NAM Capture** after them.
+2. In NAM Capture, select the nam-cpu-trainer program and the training signal's file, if it hasn't found them (it starts with the trainer GUI's settings). If you don't have the training signal, click **Download**.
+3. Put the training signal on the track, at the very start of the project. On Windows, you can drag it there with **Drag to Track**. Turn off any warping, stretching or fades on it.
+4. Type a name for what you're capturing, if you like. Then click **Capture**, and render the project from the start (190 seconds of it, or more), or play it with looping off. Rendering is much faster, but some DAWs may render with a copy of the plugin that isn't capturing. It then still says it's waiting: play the project instead.
+
+Training starts once the capture is done. You can close the plugin's window meanwhile, but closing the DAW ends the training.
+
+Everything is saved in a **NamCapture** folder in your documents folder. Each capture has a folder of its own there, named by its date, time and name, with the capture (a mono WAV file) and the model (.nam). If you train on the same capture again, the older models are kept, numbered from 1.
+
+If the plugins make stereo sound, only the left channel is captured.
+
+## Sample rates
+
+A model is for the sample rate of the project it's captured in. NAM models are normally for 48 kHz, and many players assume that, so use a 48 kHz project unless you want a model for something that runs at another rate.
+
+At other rates, the DAW converts the training signal as it plays it. The plugin makes a converted copy for the trainer too, in the **NamCapture** folder. This needs a version of nam-cpu-trainer after v0.5.0.
+
+# Building
+
+You need the .NET 10 SDK.
+
+```
+git clone --recurse-submodules https://github.com/mikeoliphant/nam-capture-plugin
+cd nam-capture-plugin
+dotnet build NamCapturePlugin.slnx -c Release
+```
+
+The plugin is built in **NamCapturePlugin/bin/Release/net10.0**:
+
+- **clap/NamCapturePlugin**: copy this folder to your CLAP plugin folder (**C:\Program Files\Common Files\CLAP** on Windows, **~/.clap** on Linux)
+- **vst3/NamCapturePlugin.vst3**: copy this to your VST3 plugin folder (**C:\Program Files\Common Files\VST3** on Windows, **~/.vst3** on Linux)
+
+**NamCapturePluginHost** runs the plugin as an application, for working on its user interface. It can't capture, as it has no transport.
+
+**Dependencies/nam-cpu-trainer** has the code for running the trainer and showing its progress (**gui/NamTrainerShared**). To build with another checkout of it, for working on both, put a **Local.props** (which git ignores) next to Directory.Build.props:
+
+```
+<Project>
+	<PropertyGroup>
+		<NamCpuTrainerDir>$(MSBuildThisFileDirectory)../nam-cpu-trainer/</NamCpuTrainerDir>
+	</PropertyGroup>
+</Project>
+```

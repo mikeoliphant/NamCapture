@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Dependencies/">
+    <Project Path="Dependencies/nam-cpu-trainer/gui/NamTrainerShared/NamTrainerShared.csproj" />
+    <Project Path="Dependencies/UILayout/UILayout.ImageSheetProcessor/UILayout.ImageSheetProcessor.csproj" />
+    <Project Path="Dependencies/UILayout/UILayout.OpenGL/UILayout.OpenGL.csproj" />
+    <Project Path="Dependencies/UILayout/UILayout.Windowing/UILayout.Windowing.csproj" />
+  </Folder>
+  <Project Path="NamCapturePlugin/NamCapturePlugin.csproj" />
+  <Project Path="NamCapturePluginHost/NamCapturePluginHost.csproj" />
+</Solution>
