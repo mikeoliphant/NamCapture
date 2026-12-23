@@ -34,8 +34,11 @@ namespace NamCapture
         // Quieter than this, nothing much came through the chain (-60 dB)
         const float SilentPeak = 0.001f;
 
-        // Left and right the same, to within rounding in the plugins before this one
-        const float MonoDifference = 0.0001f;
+        // Left and right the same, or nearly enough not to matter (-60 dB)
+        const float MonoLevel = 0.001f;
+
+        // Up to this (-30 dB), the left channel has nearly all of the sound: a good model's own error is about as large
+        const float SlightStereoLevel = 0.0316f;
 
         const int MaxNameLength = 80;
 
@@ -867,14 +870,20 @@ namespace NamCapture
                 return;
             }
 
-            string warning = trainer.Problem ?? CaptureWarning(result);
+            string saved = "Saved " + Path.GetFileName(result.Path);
+            string details = $"Peak {FormatDb(result.Peak)}, first block at {result.StartPosition}, largest position error {result.LargestPositionError}";
+
+            string problem = trainer.Problem;
 
             // The line before the exit code is the trainer's own message
             if (trainer.HasRun)
-                warning = "Training failed: " + ((runner.LogLines.Count > 1) ? runner.LogLines[^2] : runner.LogLines[^1]);
+                problem = "Training failed: " + ((runner.LogLines.Count > 1) ? runner.LogLines[^2] : runner.LogLines[^1]);
 
-            Show(1, "Saved " + Path.GetFileName(result.Path),
-                $"Peak {FormatDb(result.Peak)}, first block at {result.StartPosition}, largest position error {result.LargestPositionError}", warning);
+            // Not in place of the capture's warning, which may be about the same thing
+            if (problem != null)
+                Show(1, problem, saved + ". " + details, CaptureWarning(result));
+            else
+                Show(1, saved, details, CaptureWarning(result));
         }
 
         string SampleRateNote()
@@ -890,10 +899,22 @@ namespace NamCapture
             if (result.Peak < SilentPeak)
                 return "The capture is silent, or nearly: is the training signal on this track?";
 
-            if (result.LargestStereoDifference > MonoDifference)
-                return "The plugins make stereo sound: only the left channel was captured.";
+            return StereoWarning(result.StereoLevel);
+        }
 
-            return "";
+        static string StereoWarning(float level)
+        {
+            if (level <= MonoLevel)
+                return "";
+
+            // Two unrelated sounds are over 100%
+            float percent = Math.Min(level * 100, 100);
+            string difference = $"left and right differ by {((percent < 10) ? $"{percent:0.0}" : $"{percent:0}")}%";
+
+            if (level <= SlightStereoLevel)
+                return $"Slightly stereo ({difference}): only the left channel is captured, which has nearly all of the sound.";
+
+            return $"Stereo ({difference}): only the left channel is captured. Turn off stereo effects.";
         }
 
         void ShowCapture(CaptureRecorder recorder)
@@ -904,7 +925,7 @@ namespace NamCapture
             {
                 case ECaptureState.Recording:
                     Show(progress, $"Recording: {FormatTime(recorder.Recorded, recorder.SampleRate)} of {FormatTime(recorder.Length, recorder.SampleRate)}",
-                        $"Peak {FormatDb(recorder.Peak)}", "");
+                        $"Peak {FormatDb(recorder.Peak)}", StereoWarning(recorder.StereoLevel));
                     break;
 
                 case ECaptureState.Complete:

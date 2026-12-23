@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!--
+	  The A/B plugin. Each build makes the DAW bundles in the output folder, clap/NamABPlugin and vst3/NamABPlugin.vst3 (the
+	  AudioPlugSharpBridge package).
+	-->
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<RootNamespace>NamCapture</RootNamespace>
+		<!-- The plugin's version (PluginVersion reads it) -->
+		<Version>0.1.0</Version>
+		<TieredCompilation>false</TieredCompilation>
+		<CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+		<!-- Loaded by the AudioPlugSharp CLAP/VST3 adapters: needs a .deps.json listing every dependency -->
+		<EnableDynamicLoading>true</EnableDynamicLoading>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="..\Shared\ABLink.cs" Link="ABLink.cs" />
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="AudioPlugSharpBridge" Version="$(AudioPlugSharpVersion)" />
+		<PackageReference Include="AudioPlugSharpUILayout" Version="$(AudioPlugSharpVersion)" />
+	</ItemGroup>
+
+	<!-- Runs the models: cpugrad's copy, which the trainer uses too. Its native library has to be built first, with CMake
+	     (NeuralAudioCSharp/README.md there). -->
+	<PropertyGroup>
+		<NeuralAudioDir>$(NamCpuTrainerDir)deps/cpugrad/deps/NeuralAudio/</NeuralAudioDir>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="$(NeuralAudioDir)NeuralAudioCSharp/NeuralAudio/NeuralAudio.csproj" />
+	</ItemGroup>
+	<Target Name="CheckNeuralAudio" AfterTargets="Build">
+		<ItemGroup>
+			<NeuralAudioNative Include="$(TargetDir)*NeuralAudioCAPI*" />
+		</ItemGroup>
+		<Warning Condition="'@(NeuralAudioNative)' == ''" Text="No NeuralAudio native library: build it in $(NeuralAudioDir) (NeuralAudioCSharp/README.md), or models won't load." />
+	</Target>
+</Project>

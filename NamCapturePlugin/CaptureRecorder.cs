@@ -47,7 +47,11 @@ namespace NamCapture
         long startPosition;
         long largestPositionError;
         float peak;
-        float largestStereoDifference;
+        float stereoLevel;
+
+        // The audio thread's: of the left and right channels' difference, and of the two on average
+        double differenceEnergy;
+        double channelEnergy;
 
         public CaptureRecorder(int sampleRate)
         {
@@ -79,8 +83,11 @@ namespace NamCapture
         /// <summary>The highest level recorded (1 is full scale).</summary>
         public float Peak { get { return Volatile.Read(ref peak); } }
 
-        /// <summary>The most the right channel, which isn't recorded, differed from the left.</summary>
-        public float LargestStereoDifference { get { return Volatile.Read(ref largestStereoDifference); } }
+        /// <summary>
+        /// How stereo the sound is: the level of the difference between left and right (the right isn't recorded) relative to
+        /// the sound's own. 0 is mono, and about 1.4 is two unrelated sounds.
+        /// </summary>
+        public float StereoLevel { get { return Volatile.Read(ref stereoLevel); } }
 
         /// <summary>The recording, once it's complete.</summary>
         public float[] GetSamples()
@@ -153,7 +160,11 @@ namespace NamCapture
             Volatile.Write(ref startPosition, position);
             Volatile.Write(ref largestPositionError, 0);
             Volatile.Write(ref peak, 0);
-            Volatile.Write(ref largestStereoDifference, 0);
+            Volatile.Write(ref stereoLevel, 0);
+
+            differenceEnergy = 0;
+            channelEnergy = 0;
+
             Volatile.Write(ref recorded, missing);
             Volatile.Write(ref state, (int)ECaptureState.Recording);
         }
@@ -165,16 +176,19 @@ namespace NamCapture
             left.Slice(0, count).CopyTo(samples.AsSpan(recorded));
 
             float newPeak = peak;
-            float newDifference = largestStereoDifference;
 
             for (int i = 0; i < count; i++)
             {
                 newPeak = Math.Max(newPeak, Math.Abs(left[i]));
-                newDifference = Math.Max(newDifference, Math.Abs(left[i] - right[i]));
+
+                float difference = left[i] - right[i];
+
+                differenceEnergy += difference * difference;
+                channelEnergy += ((left[i] * left[i]) + (right[i] * right[i])) * 0.5f;
             }
 
             Volatile.Write(ref peak, newPeak);
-            Volatile.Write(ref largestStereoDifference, newDifference);
+            Volatile.Write(ref stereoLevel, (channelEnergy > 0) ? (float)Math.Sqrt(differenceEnergy / channelEnergy) : 0);
             Volatile.Write(ref recorded, recorded + count);
 
             // Last: it hands the samples over to whoever reads them

@@ -15,6 +15,9 @@
 		<EnableDynamicLoading>true</EnableDynamicLoading>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="..\Shared\ABLink.cs" Link="ABLink.cs" />
+	</ItemGroup>
+	<ItemGroup>
 		<!-- AudioPlugSharp (through the bridge, which makes the DAW bundles and provides the one shared AudioPlugSharp.dll
 		     at run time) and its UILayout editor glue, which brings UILayout.OpenGL -->
 		<PackageReference Include="AudioPlugSharpBridge" Version="$(AudioPlugSharpVersion)" />

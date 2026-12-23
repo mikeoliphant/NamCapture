@@ -7,7 +7,7 @@ using UILayout;
 namespace NamCapture
 {
     /// <summary>A saved capture, and what is worth knowing about it (see <see cref="CaptureRecorder"/>).</summary>
-    public record CaptureResult(string Path, string Name, int SampleRate, long StartPosition, long LargestPositionError, float Peak, float LargestStereoDifference);
+    public record CaptureResult(string Path, string Name, int SampleRate, long StartPosition, long LargestPositionError, float Peak, float StereoLevel);
 
     /// <summary>
     /// Goes after the plugins to capture, on a track with the training signal at the very start of the project. It passes the
@@ -52,7 +52,12 @@ namespace NamCapture
             EditorHeight = 790;
 
             SaveStateData = new NamCaptureSaveState();
+
+            Trainer.LatestModelChanged = delegate { abReceiver.LatestModelPath = Trainer.LatestModelPath; };
         }
+
+        // For the A/B plugin, if there is one at the start of the chain
+        readonly ABReceiver abReceiver = new();
 
         public CaptureTrainer Trainer { get; } = new();
 
@@ -90,6 +95,8 @@ namespace NamCapture
             base.InitializeProcessing();
 
             SampleRate = (int)Math.Round(Host.SampleRate);
+
+            abReceiver.Initialize(SampleRate, (int)Host.MaxAudioBufferSize);
 
             // A capture that isn't complete starts over at a new sample rate
             CaptureRecorder current = recorder;
@@ -146,6 +153,9 @@ namespace NamCapture
             hostPlaying = isPlaying;
 
             recorder?.Process(input.GetAudioBuffer(0), input.GetAudioBuffer(1), position, isPlaying);
+
+            // Last: the output can be the same memory as the input
+            abReceiver.Process(output.GetAudioBuffer(0), output.GetAudioBuffer(1), position, isPlaying);
         }
 
         // ---- UI thread ----
@@ -243,9 +253,9 @@ namespace NamCapture
                 WavFile.WriteMono(path, current.GetSamples(), current.SampleRate);
 
                 Logger.Log($"Saved {path}: {current.Length} samples at {current.SampleRate} Hz, first block at {current.StartPosition}, " +
-                    $"largest position error {current.LargestPositionError}, peak {current.Peak}, stereo difference {current.LargestStereoDifference}");
+                    $"largest position error {current.LargestPositionError}, peak {current.Peak}, stereo level {current.StereoLevel}");
 
-                Result = new CaptureResult(path, name, current.SampleRate, current.StartPosition, current.LargestPositionError, current.Peak, current.LargestStereoDifference);
+                Result = new CaptureResult(path, name, current.SampleRate, current.StartPosition, current.LargestPositionError, current.Peak, current.StereoLevel);
             }
             catch (Exception ex)
             {

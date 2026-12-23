@@ -118,6 +118,7 @@ namespace NamCapture
                 state.Epochs = Options.Epochs;
                 state.TrainOn = Options.TrainOn;
                 state.WarnSampleRate = Options.WarnSampleRate;
+                state.LatestModelPath = LatestModelPath;
 
                 state.Metadata = Metadata.Select(m => new SavedMetadata { Key = m.Key, Value = NamCaptureSaveState.ToValidText(m.Value) }).ToList();
             }
@@ -140,6 +141,9 @@ namespace NamCapture
                 if (File.Exists(state.SignalPath))
                     Options.InputPath = state.SignalPath;
 
+                if (!string.IsNullOrEmpty(state.LatestModelPath))
+                    SetLatestModel(state.LatestModelPath);
+
                 Options.Channels = state.Channels;
                 Options.Epochs = Math.Max(state.Epochs, 1);
                 Options.TrainOn = state.TrainOn ?? "auto";
@@ -155,6 +159,19 @@ namespace NamCapture
 
                 Metadata = metadata;
             }
+        }
+
+        /// <summary>The model trained last, or being trained (the file is there once that's done), or null.</summary>
+        public string LatestModelPath { get; private set; }
+
+        /// <summary>Called when <see cref="LatestModelPath"/> has changed, with <see cref="Lock"/> held.</summary>
+        public Action LatestModelChanged { get; set; }
+
+        void SetLatestModel(string path)
+        {
+            LatestModelPath = path;
+
+            LatestModelChanged?.Invoke();
         }
 
         /// <summary>What is missing for training, or null if it can start.</summary>
@@ -251,7 +268,9 @@ namespace NamCapture
 
             HasRun = Runner.Start(ETrainerRun.Train, options, metadata);
 
-            if (!HasRun)
+            if (HasRun)
+                SetLatestModel(Runner.ModelPath);
+            else
                 Problem = Runner.LogLines[^1];
         }
 

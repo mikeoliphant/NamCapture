@@ -23,6 +23,9 @@ namespace NamCapture
         public string TrainOn { get; set; }
         public bool WarnSampleRate { get; set; } = true;
 
+        /// <summary>The last model trained, for the A/B plugin.</summary>
+        public string LatestModelPath { get; set; }
+
         public List<SavedMetadata> Metadata { get; set; }
 
         /// <summary>

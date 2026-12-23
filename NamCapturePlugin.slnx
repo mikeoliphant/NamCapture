@@ -3,6 +3,7 @@
     <Project Path="Dependencies/nam-cpu-trainer/gui/NamTrainerGui/NamTrainerGui.csproj" />
     <Project Path="Dependencies/nam-cpu-trainer/gui/NamTrainerShared/NamTrainerShared.csproj" />
   </Folder>
+  <Project Path="NamABPlugin/NamABPlugin.csproj" />
   <Project Path="NamCapturePlugin/NamCapturePlugin.csproj" />
   <Project Path="NamCapturePluginHost/NamCapturePluginHost.csproj" />
 </Solution>
