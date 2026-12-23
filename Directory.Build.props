@@ -21,13 +21,4 @@
 		<NamCpuTrainerDir Condition="'$(NamCpuTrainerDir)' == ''">$(MSBuildThisFileDirectory)Dependencies/nam-cpu-trainer/</NamCpuTrainerDir>
 	</PropertyGroup>
 
-	<!--
-		Temporarily, UILayout from its submodule instead of its package, to develop system drag and drop. The plugin's
-		reference to the project stands in for the package everywhere it's used (AudioPlugSharpUILayout, NamTrainerShared). To go back to the
-		package, remove this, the submodule, and the reference in NamCapturePlugin.csproj.
-	-->
-	<PropertyGroup>
-		<UILayoutDir Condition="'$(UILayoutDir)' == ''">$(MSBuildThisFileDirectory)Dependencies/UILayout/</UILayoutDir>
-	</PropertyGroup>
-
 </Project>

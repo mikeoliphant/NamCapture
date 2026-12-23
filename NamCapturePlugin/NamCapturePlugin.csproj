@@ -29,8 +29,4 @@
 		<!-- Running nam-cpu-trainer, and showing its progress. Its license is GPL-3.0-only. -->
 		<ProjectReference Include="$(NamCpuTrainerDir)gui/NamTrainerShared/NamTrainerShared.csproj" />
 	</ItemGroup>
-	<ItemGroup>
-		<!-- Temporary: see Directory.Build.props -->
-		<ProjectReference Include="$(UILayoutDir)UILayout.OpenGL/UILayout.OpenGL.csproj" />
-	</ItemGroup>
 </Project>

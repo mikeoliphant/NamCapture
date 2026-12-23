@@ -99,7 +99,7 @@ namespace NamCapture
                 DesiredHeight = HeaderHeight,
                 ChildSpacing = 20
             };
-            stack.Children.Add(new PanelSection(header));
+            stack.Children.Add(new Section(header));
 
             header.Children.Add(new LogoButton(LogoHeight)
             {
@@ -194,10 +194,10 @@ namespace NamCapture
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 ChildSpacing = 8
             };
-            stack.Children.Add(new PanelSection(settingsStack));
+            stack.Children.Add(new Section(settingsStack));
 
-            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav", Icons.FileOpen));
-            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*", Icons.FileOpen));
+            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav"));
+            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*"));
 
             signalRow.Children.Add(downloadButton = new TextButton("Download")
             {
