@@ -30,6 +30,10 @@
 		<ProjectReference Include="$(NamCpuTrainerDir)gui/NamTrainerShared/NamTrainerShared.csproj" />
 	</ItemGroup>
 	<ItemGroup>
+		<!-- nam-cpu-trainer's logo, shown in the editor -->
+		<EmbeddedResource Include="$(NamCpuTrainerDir)gui/NamTrainerGui/Logo.png" LogicalName="Logo.png" />
+	</ItemGroup>
+	<ItemGroup>
 		<!-- Temporary: see Directory.Build.props -->
 		<ProjectReference Include="$(UILayoutDir)UILayout.OpenGL/UILayout.OpenGL.csproj" />
 	</ItemGroup>

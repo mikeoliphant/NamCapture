@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using AudioPlugSharp;
@@ -25,6 +26,14 @@ namespace NamCapture
 
         const int MaxNameLength = 80;
 
+        const float LogoHeight = 112;
+
+        // Room for the name and all the lines under it, so nothing below moves when a line comes or goes
+        const float HeaderHeight = 116;
+
+        // Capture and Train: the same with any of their texts, so nothing moves when they change
+        const float ActionButtonWidth = 100;
+
         readonly NamCapturePlugin plugin;
         readonly CaptureTrainer trainer;
 
@@ -34,7 +43,7 @@ namespace NamCapture
         readonly FittedTextBlock transportText;
         readonly LevelBar progressBar;
         readonly TextBox nameBox;
-        readonly TextButton captureButton;
+        readonly CaptureButton captureButton;
         readonly TextButton trainButton;
 
         readonly FileRow signalRow;
@@ -60,6 +69,10 @@ namespace NamCapture
         string checkedSignalPath;
         bool haveSignal;
 
+        // The same for the trainer
+        string checkedTrainerPath;
+        bool haveTrainer;
+
         public CaptureInterface(NamCapturePlugin plugin)
         {
             this.plugin = plugin;
@@ -79,18 +92,116 @@ namespace NamCapture
             };
             Children.Add(stack);
 
-            stack.Children.Add(Line("1. Put this plugin after the plugins you want to capture."));
-            stack.Children.Add(Line("2. Put NAM's training signal on this track, at the very start of the project."));
-            stack.Children.Add(Line("3. Click Capture, then render the project, or play it from the start. A model is then trained."));
+            HorizontalStack header = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Top,
+                DesiredHeight = HeaderHeight,
+                ChildSpacing = 20
+            };
+            stack.Children.Add(new Section(header));
+
+            header.Children.Add(new LogoButton(LogoHeight)
+            {
+                ToolTip = "About " + plugin.PluginName,
+                ClickAction = ShowAbout
+            });
+
+            VerticalStack captureStack = new VerticalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ChildSpacing = 4
+            };
+            header.Children.Add(captureStack);
+
+            header.Children.Add(HelpButtons());
+
+            HorizontalStack nameStack = new HorizontalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Top,
+                ChildSpacing = 10
+            };
+            captureStack.Children.Add(nameStack);
+
+            nameStack.Children.Add(new TextBlock("Capture name:")
+            {
+                VerticalAlignment = EVerticalAlignment.Center
+            });
+
+            nameStack.Children.Add(nameBox = new TextBox(MaxNameLength)
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center,
+                Prompt = "Capture name",
+                ToolTip = "What you're capturing, such as the amp: names the capture's folder and the model"
+            });
+
+            nameBox.SetText(plugin.CaptureName);
+
+            nameStack.Children.Add(captureButton = new CaptureButton()
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                DesiredWidth = ActionButtonWidth,
+                ClickAction = CaptureOrCancel
+            });
+
+            // Again on the last capture, or if training couldn't start by itself
+            nameStack.Children.Add(trainButton = new TextButton("Train")
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                DesiredWidth = ActionButtonWidth,
+                Visible = false,
+                ClickAction = TrainOrStop
+            });
+
+            // The room left under the name, with the status centered in it
+            Dock statusDock = new Dock()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Stretch
+            };
+            captureStack.Children.Add(statusDock);
+
+            VerticalStack statusStack = new VerticalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                VerticalAlignment = EVerticalAlignment.Center,
+                ChildSpacing = 4
+            };
+            statusDock.Children.Add(statusStack);
+
+            statusStack.Children.Add(statusText = Line(""));
+
+            statusStack.Children.Add(progressBar = new LevelBar()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch
+            });
+
+            statusStack.Children.Add(detailText = Line(""));
+            statusStack.Children.Add(warningText = Line(""));
+
+            detailText.TextColor = theme.MutedText;
+            detailText.TextFont = theme.SmallFont;
+            warningText.TextColor = theme.Warning;
+            warningText.TextFont = theme.SmallFont;
 
             GuiOptions options = trainer.Options;
 
-            stack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav"));
-            stack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*"));
+            VerticalStack settingsStack = new VerticalStack()
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ChildSpacing = 8
+            };
+            stack.Children.Add(new Section(settingsStack));
+
+            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav"));
+            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*"));
 
             signalRow.Children.Add(downloadButton = new TextButton("Download")
             {
-                VerticalAlignment = EVerticalAlignment.Center,
+                VerticalAlignment = EVerticalAlignment.Stretch,
                 ToolTip = "Download NAM's standard training signal (27 MB) to the NamCapture folder",
                 ClickAction = DownloadOrCancel
             });
@@ -100,6 +211,7 @@ namespace NamCapture
             {
                 signalRow.Children.Add(dragHandle = new FileDragHandle("Drag to Track")
                 {
+                    VerticalAlignment = EVerticalAlignment.Stretch,
                     ToolTip = "Drag this to the start of the track to put the training signal there"
                 });
             }
@@ -107,66 +219,7 @@ namespace NamCapture
             signalRow.ChangedAction = ReadPaths;
             trainerRow.ChangedAction = ReadPaths;
 
-            stack.Children.Add(optionsRow = new TrainingOptionsRow(options, trainer.Metadata, OptionsChanged));
-
-            progressBar = new LevelBar()
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch,
-                Margin = new LayoutPadding(0, 8)
-            };
-            stack.Children.Add(progressBar);
-
-            stack.Children.Add(statusText = Line(""));
-            stack.Children.Add(detailText = Line(""));
-            stack.Children.Add(warningText = Line(""));
-
-            detailText.TextColor = theme.MutedText;
-            warningText.TextColor = theme.Warning;
-
-            HorizontalStack buttonStack = new HorizontalStack()
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ChildSpacing = 10
-            };
-            stack.Children.Add(buttonStack);
-
-            buttonStack.Children.Add(new TextBlock("Name:")
-            {
-                VerticalAlignment = EVerticalAlignment.Center
-            });
-
-            buttonStack.Children.Add(nameBox = new TextBox(MaxNameLength)
-            {
-                HorizontalAlignment = EHorizontalAlignment.Left,
-                DesiredWidth = 400,
-                Prompt = "Name",
-                ToolTip = "What you're capturing, such as the amp: names the capture's folder and the model"
-            });
-
-            nameBox.SetText(plugin.CaptureName);
-
-            buttonStack.Children.Add(captureButton = new TextButton("Capture")
-            {
-                ClickAction = CaptureOrCancel
-            });
-
-            // Again on the last capture, or if training couldn't start by itself
-            buttonStack.Children.Add(trainButton = new TextButton("Train")
-            {
-                Visible = false,
-                ClickAction = TrainOrStop
-            });
-
-            // Takes the rest of the row, to have the button after it at the right edge
-            buttonStack.Children.Add(new Dock()
-            {
-                HorizontalAlignment = EHorizontalAlignment.Stretch
-            });
-
-            buttonStack.Children.Add(new TextButton("About")
-            {
-                ClickAction = ShowAbout
-            });
+            settingsStack.Children.Add(optionsRow = new TrainingOptionsRow(options, trainer.Metadata, OptionsChanged));
 
             stack.Children.Add(summaryPanel = new SummaryPanel());
 
@@ -201,6 +254,79 @@ namespace NamCapture
             }
 
             ShowState();
+        }
+
+        VerticalStack HelpButtons()
+        {
+            VerticalStack buttons = new VerticalStack()
+            {
+                VerticalAlignment = EVerticalAlignment.Center,
+                ChildSpacing = 8
+            };
+
+            buttons.Children.Add(new TextButton("Getting Started")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ClickAction = ShowHelp
+            });
+
+            buttons.Children.Add(new TextButton("Open Folder")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ToolTip = "Open the NamCapture folder, where captures and models are saved",
+                ClickAction = OpenFolder
+            });
+
+            buttons.Children.Add(new TextButton("About")
+            {
+                HorizontalAlignment = EHorizontalAlignment.Stretch,
+                ClickAction = ShowAbout
+            });
+
+            return buttons;
+        }
+
+        void ShowHelp()
+        {
+            VerticalStack textStack = new VerticalStack() { ChildSpacing = 10 };
+
+            AddHelpStep(textStack, "1. Put this plugin after the plugins you want to capture.");
+            AddHelpStep(textStack, "2. Select NAM's training signal, or click Download to get it.");
+
+            if (Layout.Current.CanDragFiles)
+                AddHelpStep(textStack, "3. Drag the training signal to the very start of this track, using the Drag to Track button.",
+                    "The button appears once the training signal's file has been found.");
+            else
+                AddHelpStep(textStack, "3. Put the training signal's file at the very start of this track.");
+
+            AddHelpStep(textStack, "4. Give the capture a name, and click Capture.",
+                "Then render the project, or play it from the start with looping off. It takes 190 seconds to play, but rendering is faster.");
+            AddHelpStep(textStack, "5. The model is trained once the capture is done.",
+                "You can close this window meanwhile, but not the DAW. Everything is saved in the NamCapture folder in your documents.");
+
+            Layout.Current.ShowPopup(new InputDialog(textStack,
+                new DialogInput { Text = "Close", CloseOnInput = true, IsPrimary = true, IsCancel = true }), closeOnOutsideClick: false, dimBehind: true);
+        }
+
+        static void AddHelpStep(VerticalStack stack, string text, string detail = null)
+        {
+            VerticalStack step = new VerticalStack() { ChildSpacing = 4 };
+            stack.Children.Add(step);
+
+            step.Children.Add(new TextBlock(text));
+
+            if (detail == null)
+                return;
+
+            UITheme theme = Layout.Current.Theme;
+
+            // Under the step's text, after its number
+            step.Children.Add(new TextBlock(detail)
+            {
+                TextFont = theme.SmallFont,
+                TextColor = theme.MutedText,
+                Margin = new LayoutPadding(20, 0, 0, 0)
+            });
         }
 
         // Stretched, so its layout doesn't depend on the text
@@ -239,10 +365,30 @@ namespace NamCapture
             ShowState();
         }
 
+        static void OpenFolder()
+        {
+            string folder = CaptureFolder.Main;
+
+            try
+            {
+                // It's only there once something has been saved
+                Directory.CreateDirectory(folder);
+
+                // The system's file manager (xdg-open on Linux)
+                Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true })?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Logger.Log($"Couldn't open {folder}: {ex.Message}");
+
+                Layout.Current.ShowContinuePopup($"Couldn't open {folder}:\n{ex.Message}");
+            }
+        }
+
         void ShowAbout()
         {
             Layout.Current.ShowPopup(new AboutDialog(plugin.PluginName, typeof(CaptureInterface).Assembly, "https://github.com/mikeoliphant/nam-capture-plugin",
-                "Trains with nam-cpu-trainer: https://github.com/mikeoliphant/nam-cpu-trainer"));
+                "Trains with nam-cpu-trainer: https://github.com/mikeoliphant/nam-cpu-trainer"), closeOnOutsideClick: false, dimBehind: true);
         }
 
         /// <summary>Takes what was typed in, entered or not.</summary>
@@ -293,6 +439,14 @@ namespace NamCapture
                 haveSignal = File.Exists(signalPath);
             }
 
+            string trainerPath = trainerRow.FilePath;
+
+            if (trainerPath != checkedTrainerPath)
+            {
+                checkedTrainerPath = trainerPath;
+                haveTrainer = File.Exists(trainerPath);
+            }
+
             ShowButton(downloadButton, download.IsRunning ? $"Cancel ({download.Percent}%)" : "Download", true);
 
             if ((dragHandle != null) && (dragHandle.Visible != haveSignal))
@@ -301,6 +455,18 @@ namespace NamCapture
 
                 UpdateContentLayout();
             }
+        }
+
+        // What has to be there before capturing, or null
+        string MissingText()
+        {
+            if (plugin.SignalDownload.IsRunning)
+                return $"Downloading the training signal: {plugin.SignalDownload.Percent}%";
+
+            if (!haveSignal)
+                return "Select or download the training signal first";
+
+            return haveTrainer ? null : "Select the nam-cpu-trainer program first";
         }
 
         void DragSignal()
@@ -368,6 +534,15 @@ namespace NamCapture
         {
             if (plugin.Recorder == null)
             {
+                // Looks for the files again: one may have been put in place, or removed, since
+                checkedSignalPath = null;
+                checkedTrainerPath = null;
+
+                ShowState();
+
+                if (captureButton.State != ECaptureButtonState.Ready)
+                    return;
+
                 ReadPaths();
 
                 // Now, as training starts by itself once the capture is done
@@ -495,7 +670,11 @@ namespace NamCapture
                 bool training = trainer.Runner.IsRunning;
                 bool preparing = trainer.IsPreparing;
 
-                ShowButton(captureButton, (recorder == null) ? "Capture" : "Cancel", !training && !preparing);
+                if (recorder != null)
+                    captureButton.State = ECaptureButtonState.Capturing;
+                else
+                    captureButton.State = (training || preparing || (MissingText() != null)) ? ECaptureButtonState.Unavailable : ECaptureButtonState.Ready;
+
                 ShowButton(trainButton, training ? "Stop" : "Train", training || (!preparing && (recorder == null) && (plugin.Result != null)));
 
                 if (preparing)
@@ -539,7 +718,7 @@ namespace NamCapture
             if (trainer.Runner.StopRequested)
                 Show(1, "Stopping after this epoch...", "", "");
             else
-                Show(1, "Training on " + trainer.Options.OutputPath, "It goes on with this window closed, but closing the DAW ends it.", CaptureWarning(plugin.Result));
+                Show(1, "Training on " + Path.GetFileName(trainer.Options.OutputPath), "It goes on with this window closed, but closing the DAW ends it.", CaptureWarning(plugin.Result));
         }
 
         void ShowIdle()
@@ -555,7 +734,7 @@ namespace NamCapture
 
             if (result == null)
             {
-                Show(0, "Ready", SampleRateNote(), "");
+                Show(0, MissingText() ?? "Ready to capture", SampleRateNote(), "");
 
                 return;
             }
@@ -564,7 +743,8 @@ namespace NamCapture
 
             if (trainer.HasRun && (runner.ExitCode == 0))
             {
-                Show(1, "Saved " + runner.ModelPath, runner.StopRequested ? "Stopped early: it has the best epoch so far." : "Trained on " + result.Path, CaptureWarning(result));
+                Show(1, "Saved " + Path.GetFileName(runner.ModelPath),
+                    (runner.StopRequested ? "Stopped early, with the best epoch so far. In " : "In ") + Path.GetDirectoryName(runner.ModelPath), CaptureWarning(result));
 
                 return;
             }
@@ -575,7 +755,7 @@ namespace NamCapture
             if (trainer.HasRun)
                 warning = "Training failed: " + ((runner.LogLines.Count > 1) ? runner.LogLines[^2] : runner.LogLines[^1]);
 
-            Show(1, "Saved " + result.Path,
+            Show(1, "Saved " + Path.GetFileName(result.Path),
                 $"Peak {FormatDb(result.Peak)}, first block at {result.StartPosition}, largest position error {result.LargestPositionError}", warning);
         }
 
@@ -643,6 +823,18 @@ namespace NamCapture
             statusText.Text = status;
             detailText.Text = detail;
             warningText.Text = warning;
+
+            // Only the lines there are take up room
+            bool showDetail = detail != "";
+            bool showWarning = warning != "";
+
+            if ((detailText.Visible == showDetail) && (warningText.Visible == showWarning))
+                return;
+
+            detailText.Visible = showDetail;
+            warningText.Visible = showWarning;
+
+            UpdateContentLayout();
         }
 
         static string FormatTime(long samples, int sampleRate)

@@ -13,7 +13,7 @@ It's an early version. It needs nam-cpu-trainer installed. It can download NAM's
 
 Training starts once the capture is done. You can close the plugin's window meanwhile, but closing the DAW ends the training.
 
-Everything is saved in a **NamCapture** folder in your documents folder. Each capture has a folder of its own there, named by its date, time and name, with the capture (a mono WAV file) and the model (.nam). If you train on the same capture again, the older models are kept, numbered from 1.
+Everything is saved in a **NamCapture** folder in your documents folder (**Open Folder** opens it). Each capture has a folder of its own there, named by its date, time and name, with the capture (a mono WAV file) and the model (.nam). If you train on the same capture again, the older models are kept, numbered from 1.
 
 If the plugins make stereo sound, only the left channel is captured.
 
