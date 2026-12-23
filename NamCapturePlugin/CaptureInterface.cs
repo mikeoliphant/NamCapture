@@ -43,7 +43,7 @@ namespace NamCapture
         readonly FittedTextBlock transportText;
         readonly LevelBar progressBar;
         readonly TextBox nameBox;
-        readonly CaptureButton captureButton;
+        readonly ActionButton captureButton;
         readonly TextButton trainButton;
 
         readonly FileRow signalRow;
@@ -99,7 +99,7 @@ namespace NamCapture
                 DesiredHeight = HeaderHeight,
                 ChildSpacing = 20
             };
-            stack.Children.Add(new Section(header));
+            stack.Children.Add(new PanelSection(header));
 
             header.Children.Add(new LogoButton(LogoHeight)
             {
@@ -140,7 +140,7 @@ namespace NamCapture
 
             nameBox.SetText(plugin.CaptureName);
 
-            nameStack.Children.Add(captureButton = new CaptureButton()
+            nameStack.Children.Add(captureButton = new ActionButton("Capture", "Cancel")
             {
                 VerticalAlignment = EVerticalAlignment.Stretch,
                 DesiredWidth = ActionButtonWidth,
@@ -194,10 +194,10 @@ namespace NamCapture
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
                 ChildSpacing = 8
             };
-            stack.Children.Add(new Section(settingsStack));
+            stack.Children.Add(new PanelSection(settingsStack));
 
-            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav"));
-            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*"));
+            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav", Icons.FileOpen));
+            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*", Icons.FileOpen));
 
             signalRow.Children.Add(downloadButton = new TextButton("Download")
             {
@@ -540,7 +540,7 @@ namespace NamCapture
 
                 ShowState();
 
-                if (captureButton.State != ECaptureButtonState.Ready)
+                if (captureButton.State != EActionState.Ready)
                     return;
 
                 ReadPaths();
@@ -671,9 +671,9 @@ namespace NamCapture
                 bool preparing = trainer.IsPreparing;
 
                 if (recorder != null)
-                    captureButton.State = ECaptureButtonState.Capturing;
+                    captureButton.State = EActionState.Running;
                 else
-                    captureButton.State = (training || preparing || (MissingText() != null)) ? ECaptureButtonState.Unavailable : ECaptureButtonState.Ready;
+                    captureButton.State = (training || preparing || (MissingText() != null)) ? EActionState.Unavailable : EActionState.Ready;
 
                 ShowButton(trainButton, training ? "Stop" : "Train", training || (!preparing && (recorder == null) && (plugin.Result != null)));
 
