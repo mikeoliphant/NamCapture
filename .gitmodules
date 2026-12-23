@@ -1,0 +1,6 @@
+[submodule "Dependencies/nam-cpu-trainer"]
+	path = Dependencies/nam-cpu-trainer
+	url = https://github.com/mikeoliphant/nam-cpu-trainer
+[submodule "Dependencies/UILayout"]
+	path = Dependencies/UILayout
+	url = https://github.com/mikeoliphant/UILayout
