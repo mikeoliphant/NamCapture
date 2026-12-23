@@ -24,6 +24,9 @@ namespace NamCapture
         // Without anything arriving
         static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
+        /// <summary>The training signal's name, in the folder it's downloaded to.</summary>
+        public const string FileName = "NamTrainingSignalV3.wav";
+
         CancellationTokenSource cancellation;
         Task<string> task;
         long received;
@@ -43,7 +46,7 @@ namespace NamCapture
 
             CancellationToken cancel = cancellation.Token;
 
-            task = Task.Run(() => Download(Path.Combine(folder, "NamTrainingSignalV3.wav"), cancel));
+            task = Task.Run(() => Download(Path.Combine(folder, FileName), cancel));
         }
 
         public void Cancel()

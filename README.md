@@ -2,18 +2,20 @@
 
 A plugin (CLAP and VST3, Windows and Linux) for capturing a chain of plugins in a DAW, to train a [NAM](https://github.com/sdatkinson/neural-amp-modeler) model on with [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer).
 
-It's an early version. It needs nam-cpu-trainer installed. It can download NAM's standard (v3) training signal for you.
+It's an early version. It needs [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer/releases/latest) installed. It can download NAM's standard (v3) training signal for you.
 
 # Capturing and training
 
 1. Put the plugins to capture on a track, then **NAM Capture** after them.
-2. In NAM Capture, select the nam-cpu-trainer program and the training signal's file, if it hasn't found them (it starts with the trainer GUI's settings). If you don't have the training signal, click **Download**.
+2. In NAM Capture, select the nam-cpu-trainer program and the training signal's file, if it hasn't found them (it starts with the trainer GUI's settings). If you don't have the training signal, click **Download**. If you don't have nam-cpu-trainer, click **Get It** for its download page. On Windows, the plugin finds it by itself once it's installed in the usual place; otherwise, select it.
 3. Put the training signal on the track, at the very start of the project. On Windows, you can drag it there with **Drag to Track**. Turn off any warping, stretching or fades on it.
 4. Type a name for what you're capturing, if you like. Then click **Capture**, and render the project from the start (190 seconds of it, or more), or play it with looping off. Rendering is much faster, but some DAWs may render with a copy of the plugin that isn't capturing. It then still says it's waiting: play the project instead.
 
 Training starts once the capture is done. You can close the plugin's window meanwhile, but closing the DAW ends the training.
 
 Everything is saved in a **NamCapture** folder in your documents folder (**Open Folder** opens it). Each capture has a folder of its own there, named by its date, time and name, with the capture (a mono WAV file) and the model (.nam). If you train on the same capture again, the older models are kept, numbered from 1.
+
+The capture's name and the training settings are saved in the DAW project. A new copy of the plugin starts with the trainer GUI's settings, if you have used it. To make the current settings the ones to start with, for the trainer GUI too, click **Save as Default**. That doesn't include the capture's name or the metadata.
 
 If the plugins make stereo sound, only the left channel is captured.
 

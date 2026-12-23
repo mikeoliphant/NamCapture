@@ -50,6 +50,8 @@ namespace NamCapture
 
             EditorWidth = 1048;
             EditorHeight = 790;
+
+            SaveStateData = new NamCaptureSaveState();
         }
 
         public CaptureTrainer Trainer { get; } = new();
@@ -94,6 +96,37 @@ namespace NamCapture
 
             if ((current != null) && (current.State != ECaptureState.Complete) && (current.SampleRate != SampleRate))
                 recorder = new CaptureRecorder(SampleRate);
+        }
+
+        // ---- saved in the project ----
+
+        public override byte[] SaveState()
+        {
+            // What was typed but not yet entered too
+            captureInterface?.ReadSettings();
+
+            if (SaveStateData is NamCaptureSaveState state)
+            {
+                state.CaptureName = NamCaptureSaveState.ToValidText(CaptureName);
+
+                Trainer.SaveTo(state);
+            }
+
+            return base.SaveState();
+        }
+
+        public override void RestoreState(byte[] stateData)
+        {
+            base.RestoreState(stateData);
+
+            if ((stateData == null) || (SaveStateData is not NamCaptureSaveState state))
+                return;
+
+            CaptureName = state.CaptureName ?? "";
+
+            Trainer.RestoreFrom(state);
+
+            captureInterface?.ShowSettings();
         }
 
         // ---- audio thread ----

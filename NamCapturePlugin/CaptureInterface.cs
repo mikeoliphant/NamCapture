@@ -18,6 +18,19 @@ namespace NamCapture
         // Often enough to look live, without making strings every frame
         const float UpdateSeconds = 0.1f;
 
+        // How often to look for a newly installed trainer, while there is none
+        const float FindTrainerSeconds = 2;
+
+        // How long the button says that the defaults were saved
+        const float ShowSavedSeconds = 2;
+
+        // Wide enough for either of the button's texts, so it doesn't change size
+        const float SaveDefaultsWidth = 162;
+
+        const string TrainerDownloadUrl = "https://github.com/mikeoliphant/nam-cpu-trainer/releases/latest";
+
+        const string SaveDefaultsText = "Save as Default";
+
         // Quieter than this, nothing much came through the chain (-60 dB)
         const float SilentPeak = 0.001f;
 
@@ -50,7 +63,9 @@ namespace NamCapture
         readonly FileDragHandle dragHandle;
         readonly TextButton downloadButton;
         readonly FileRow trainerRow;
+        readonly TextButton getTrainerButton;
         readonly TrainingOptionsRow optionsRow;
+        readonly TextButton saveDefaultsButton;
         readonly SummaryPanel summaryPanel;
         readonly GraphPanel graphPanel;
         readonly LogPanel logPanel;
@@ -72,6 +87,11 @@ namespace NamCapture
         // The same for the trainer
         string checkedTrainerPath;
         bool haveTrainer;
+
+        float secondsToFindTrainer;
+
+        // Above 0 while the button says that the defaults were saved
+        float secondsShowingSaved;
 
         public CaptureInterface(NamCapturePlugin plugin)
         {
@@ -216,10 +236,31 @@ namespace NamCapture
                 });
             }
 
+            // Only while there is no trainer (ShowTrainer)
+            trainerRow.Children.Add(getTrainerButton = new TextButton("Get It")
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                Visible = false,
+                ToolTip = "Open nam-cpu-trainer's download page in your browser",
+                ClickAction = delegate { AboutDialog.OpenUrl(TrainerDownloadUrl); }
+            });
+
             signalRow.ChangedAction = ReadPaths;
             trainerRow.ChangedAction = ReadPaths;
 
-            settingsStack.Children.Add(optionsRow = new TrainingOptionsRow(options, trainer.Metadata, OptionsChanged));
+            settingsStack.Children.Add(optionsRow = new TrainingOptionsRow(options, trainer.Metadata, OptionsChanged)
+            {
+                // The project keeps all of it
+                CanRememberMetadata = false
+            });
+
+            optionsRow.Children.Add(saveDefaultsButton = new TextButton(SaveDefaultsText)
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                DesiredWidth = SaveDefaultsWidth,
+                ToolTip = "Start new projects, and the trainer's own program, with these settings (not the capture name or metadata)",
+                ClickAction = SaveAsDefaults
+            });
 
             stack.Children.Add(summaryPanel = new SummaryPanel());
 
@@ -291,7 +332,8 @@ namespace NamCapture
             VerticalStack textStack = new VerticalStack() { ChildSpacing = 10 };
 
             AddHelpStep(textStack, "1. Put this plugin after the plugins you want to capture.");
-            AddHelpStep(textStack, "2. Select NAM's training signal, or click Download to get it.");
+            AddHelpStep(textStack, "2. Select NAM's training signal, or click Download to get it.",
+                "Training also needs nam-cpu-trainer. If it isn't found, click Get It to download it, and install it.");
 
             if (Layout.Current.CanDragFiles)
                 AddHelpStep(textStack, "3. Drag the training signal to the very start of this track, using the Drag to Track button.",
@@ -353,6 +395,23 @@ namespace NamCapture
 
                 if (logShown)
                     logPanel.ShowEnd(logLines);
+            }
+
+            if (secondsShowingSaved > 0)
+            {
+                secondsShowingSaved -= secondsElapsed;
+
+                if (secondsShowingSaved <= 0)
+                    ShowButton(saveDefaultsButton, SaveDefaultsText, true);
+            }
+
+            secondsToFindTrainer -= secondsElapsed;
+
+            if (secondsToFindTrainer <= 0)
+            {
+                secondsToFindTrainer = FindTrainerSeconds;
+
+                FindInstalledTrainer();
             }
 
             secondsToUpdate -= secondsElapsed;
@@ -439,14 +498,6 @@ namespace NamCapture
                 haveSignal = File.Exists(signalPath);
             }
 
-            string trainerPath = trainerRow.FilePath;
-
-            if (trainerPath != checkedTrainerPath)
-            {
-                checkedTrainerPath = trainerPath;
-                haveTrainer = File.Exists(trainerPath);
-            }
-
             ShowButton(downloadButton, download.IsRunning ? $"Cancel ({download.Percent}%)" : "Download", true);
 
             if ((dragHandle != null) && (dragHandle.Visible != haveSignal))
@@ -455,6 +506,42 @@ namespace NamCapture
 
                 UpdateContentLayout();
             }
+        }
+
+        // The button to get the trainer, until there is one
+        void ShowTrainer()
+        {
+            string trainerPath = trainerRow.FilePath;
+
+            if (trainerPath != checkedTrainerPath)
+            {
+                checkedTrainerPath = trainerPath;
+                haveTrainer = File.Exists(trainerPath);
+            }
+
+            if (getTrainerButton.Visible == haveTrainer)
+            {
+                getTrainerButton.Visible = !haveTrainer;
+
+                UpdateContentLayout();
+            }
+        }
+
+        // Fills in the trainer once it has been installed, so it needn't be selected
+        void FindInstalledTrainer()
+        {
+            // Not over a path that is there, or while one is being replaced
+            if ((trainerRow.FilePath != "") || !string.IsNullOrEmpty(trainer.Options.TrainerPath))
+                return;
+
+            string path = TrainerFinder.FindInstalled();
+
+            if (path == null)
+                return;
+
+            trainerRow.FilePath = path;
+
+            ReadPaths();
         }
 
         // What has to be there before capturing, or null
@@ -466,7 +553,7 @@ namespace NamCapture
             if (!haveSignal)
                 return "Select or download the training signal first";
 
-            return haveTrainer ? null : "Select the nam-cpu-trainer program first";
+            return haveTrainer ? null : "Select or get the nam-cpu-trainer program first";
         }
 
         void DragSignal()
@@ -488,6 +575,17 @@ namespace NamCapture
             Layout.Current.DragFiles(path);
         }
 
+        /// <summary>Shows the capture's name and the training settings, when they come from a project.</summary>
+        public void ShowSettings()
+        {
+            nameBox.SetText(plugin.CaptureName);
+
+            signalRow.FilePath = trainer.Options.InputPath;
+            trainerRow.FilePath = trainer.Options.TrainerPath;
+
+            optionsRow.ShowOptions(trainer.Metadata);
+        }
+
         void ReadName()
         {
             plugin.CaptureName = nameBox.GetText().Trim();
@@ -497,15 +595,36 @@ namespace NamCapture
         {
             trainer.Options.InputPath = signalRow.FilePath;
             trainer.Options.TrainerPath = trainerRow.FilePath;
-
-            trainer.SaveOptions();
         }
 
         void OptionsChanged()
         {
             trainer.Metadata = optionsRow.Metadata;
+        }
 
-            trainer.SaveOptions();
+        void SaveAsDefaults()
+        {
+            ReadPaths();
+
+            if (!optionsRow.ReadEpochs(showError: true))
+                return;
+
+            try
+            {
+                trainer.SaveAsDefaults();
+            }
+            catch (Exception ex)
+            {
+                Logger.Log("Couldn't save the default settings: " + ex);
+
+                Layout.Current.ShowContinuePopup("Couldn't save the default settings: " + ex.Message);
+
+                return;
+            }
+
+            secondsShowingSaved = ShowSavedSeconds;
+
+            ShowButton(saveDefaultsButton, "Saved", true);
         }
 
         void TrainOrStop()
@@ -597,8 +716,6 @@ namespace NamCapture
                     {
                         trainer.Options.WarnSampleRate = false;
 
-                        trainer.SaveOptions();
-
                         StartCapture();
                     },
                     CloseOnInput = true
@@ -644,6 +761,7 @@ namespace NamCapture
         void ShowState()
         {
             ShowSignal();
+            ShowTrainer();
 
             // Always, as it's used when the capture is saved, which happens by itself
             ReadName();

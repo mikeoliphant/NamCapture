@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using AudioPlugSharp;
 using NamTrainerShared;
@@ -9,8 +10,11 @@ using NamTrainerShared;
 namespace NamCapture
 {
     /// <summary>
-    /// Trains models on captures, with nam-cpu-trainer, and keeps the training settings. It belongs to the plugin, so
+    /// Trains models on captures, with nam-cpu-trainer, and has the training settings. It belongs to the plugin, so
     /// training goes on with the editor closed.
+    ///
+    /// The settings are saved in the DAW project (<see cref="NamCaptureSaveState"/>). A new copy of the plugin starts with those of
+    /// the trainer's GUI, if the user has any, and only changes them when asked to (<see cref="SaveAsDefaults"/>).
     ///
     /// Training is started by the plugin's timer thread or the editor: hold <see cref="Lock"/> around everything that uses
     /// the runner.
@@ -20,14 +24,21 @@ namespace NamCapture
         /// <summary>The sample rate of NAM's training signal, and what players expect of a model.</summary>
         public const int StandardSampleRate = 48000;
 
-        readonly string settingsPath = SettingsFolder.FilePath("CaptureOptions.json");
+        // The trainer GUI's settings
+        static readonly string defaultsPath = SettingsFolder.FilePath("GuiOptions.json");
 
         public CaptureTrainer()
         {
-            // The first time, as the trainer's GUI has it: it may know where the trainer and the training signal are
-            Options = LoadOptions(settingsPath) ?? LoadOptions(SettingsFolder.FilePath("GuiOptions.json")) ?? new GuiOptions();
+            // As the trainer's GUI has it: it may know where the trainer and the training signal are
+            Options = LoadOptions(defaultsPath) ?? new GuiOptions();
 
             Options.TrainerPath = TrainerFinder.FindNewest(Options.TrainerPath, Path.GetDirectoryName(typeof(CaptureTrainer).Assembly.Location)) ?? "";
+
+            // Without one, the one downloaded before
+            string downloadedPath = Path.Combine(CaptureFolder.Main, SignalDownload.FileName);
+
+            if (!File.Exists(Options.InputPath) && File.Exists(downloadedPath))
+                Options.InputPath = downloadedPath;
 
             Metadata = new Dictionary<string, string>(Options.Metadata);
 
@@ -67,17 +78,82 @@ namespace NamCapture
             }
         }
 
-        public void SaveOptions()
+        /// <summary>
+        /// Saves the settings that aren't about one capture to the trainer GUI's, which new copies of the plugin start with. The
+        /// GUI's others stay as they are, such as its metadata. Throws if the file can't be written.
+        /// </summary>
+        public void SaveAsDefaults()
         {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(settingsPath));
+            // As it is now: the GUI may have changed it since
+            GuiOptions defaults = LoadOptions(defaultsPath) ?? new GuiOptions();
 
-                Options.Save(settingsPath);
-            }
-            catch (Exception ex)
+            lock (Lock)
             {
-                Logger.Log($"Couldn't save {settingsPath}: {ex.Message}");
+                // Not in place of files that may be there
+                if (File.Exists(Options.TrainerPath))
+                    defaults.TrainerPath = Options.TrainerPath;
+
+                if (File.Exists(Options.InputPath))
+                    defaults.InputPath = Options.InputPath;
+
+                defaults.Channels = Options.Channels;
+                defaults.Epochs = Options.Epochs;
+                defaults.TrainOn = Options.TrainOn;
+                defaults.WarnSampleRate = Options.WarnSampleRate;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(defaultsPath));
+
+            defaults.Save(defaultsPath);
+        }
+
+        /// <summary>Puts the settings in the plugin's state, for the DAW project.</summary>
+        public void SaveTo(NamCaptureSaveState state)
+        {
+            lock (Lock)
+            {
+                state.TrainerPath = Options.TrainerPath;
+                state.SignalPath = Options.InputPath;
+                state.Channels = Options.Channels;
+                state.Epochs = Options.Epochs;
+                state.TrainOn = Options.TrainOn;
+                state.WarnSampleRate = Options.WarnSampleRate;
+
+                state.Metadata = Metadata.Select(m => new SavedMetadata { Key = m.Key, Value = NamCaptureSaveState.ToValidText(m.Value) }).ToList();
+            }
+        }
+
+        /// <summary>
+        /// Takes the settings from a DAW project. Files that aren't there (it may be another computer's project) stay as they are.
+        /// </summary>
+        public void RestoreFrom(NamCaptureSaveState state)
+        {
+            // Saved before projects had the settings
+            if (state.Channels == null)
+                return;
+
+            lock (Lock)
+            {
+                if (File.Exists(state.TrainerPath))
+                    Options.TrainerPath = state.TrainerPath;
+
+                if (File.Exists(state.SignalPath))
+                    Options.InputPath = state.SignalPath;
+
+                Options.Channels = state.Channels;
+                Options.Epochs = Math.Max(state.Epochs, 1);
+                Options.TrainOn = state.TrainOn ?? "auto";
+                Options.WarnSampleRate = state.WarnSampleRate;
+
+                Dictionary<string, string> metadata = new Dictionary<string, string>();
+
+                foreach (SavedMetadata saved in state.Metadata ?? new())
+                {
+                    if (!string.IsNullOrEmpty(saved.Key) && !string.IsNullOrEmpty(saved.Value))
+                        metadata[saved.Key] = saved.Value;
+                }
+
+                Metadata = metadata;
             }
         }
 
@@ -88,7 +164,7 @@ namespace NamCapture
                 return "Select or download the training signal to train a model.";
 
             if (!File.Exists(Options.TrainerPath))
-                return "Select the nam-cpu-trainer program to train a model.";
+                return "Select or get the nam-cpu-trainer program to train a model.";
 
             return null;
         }
