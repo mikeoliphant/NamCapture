@@ -1,5 +1,10 @@
 <Project>
 
+	<!-- Both plugins' version, as they are released together (and have to be from the same version to connect) -->
+	<PropertyGroup>
+		<NamCaptureVersion>0.1.0-beta.1</NamCaptureVersion>
+	</PropertyGroup>
+
 	<!--
 		The AudioPlugSharp packages the plugin builds with (AudioPlugSharpBridge, AudioPlugSharpUILayout,
 		AudioPlugSharpStandalone), in one place. UILayout comes with AudioPlugSharpUILayout, and must be the version

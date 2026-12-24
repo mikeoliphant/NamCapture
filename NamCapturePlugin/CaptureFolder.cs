@@ -21,7 +21,7 @@ namespace NamCapture
 
         public static string Main
         {
-            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "NamCapture"); }
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "NAM Capture"); }
         }
 
         /// <summary>

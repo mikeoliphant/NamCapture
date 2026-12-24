@@ -21,6 +21,7 @@ namespace NamCapture
         readonly long senderID = Random.Shared.NextInt64(1, long.MaxValue);
 
         readonly ABModelPlayer player = new();
+        readonly ABAutoSwitch autoSwitch = new();
 
         FloatAudioIOPort input;
         FloatAudioIOPort output;
@@ -55,7 +56,7 @@ namespace NamCapture
             SampleFormatsSupported = EAudioBitsPerSample.Bits32;
 
             EditorWidth = 720;
-            EditorHeight = 300;
+            EditorHeight = 345;
 
             SaveStateData = new NamABSaveState();
         }
@@ -79,6 +80,22 @@ namespace NamCapture
 
         /// <summary>Which size of a packed model to use: 0 is the smallest, 1 the largest.</summary>
         public AudioPluginParameter ModelQuality { get; } = new() { ID = "ModelQuality", Name = "Model Quality", MinValue = 0, MaxValue = 1, DefaultValue = 1, ValueFormat = "{0:0.00}" };
+
+        /// <summary>Whether to switch between the plugins and the model by itself, every <see cref="SwitchSeconds"/>.</summary>
+        public BoolParameter AutoSwitch { get; } = new() { ID = "AutoSwitch", Name = "Auto Switch" };
+
+        public AudioPluginParameter SwitchSeconds { get; } = new() { ID = "SwitchSeconds", Name = "Auto Switch Time", MinValue = 1, MaxValue = 15, StepCount = 14, DefaultValue = 4, ValueFormat = "{0:0} s" };
+
+        /// <summary>Whether it's the model's turn, or it was chosen: what should be heard now. For the editor.</summary>
+        public bool WantsModel
+        {
+            get
+            {
+                bool isSwitching = (AutoSwitch.EditValue >= 0.5) && (link?.IsReceiverAlive == true);
+
+                return isSwitching ? autoSwitch.HearModel : (HearModel.EditValue >= 0.5);
+            }
+        }
 
         public ABLink Link { get { return link; } }
 
@@ -106,6 +123,8 @@ namespace NamCapture
             AddParameter(MatchLevels);
             AddParameter(ModelQuality);
             AddParameter(MonoPlugins);
+            AddParameter(AutoSwitch);
+            AddParameter(SwitchSeconds);
 
             base.Initialize();
         }
@@ -169,7 +188,13 @@ namespace NamCapture
             if ((current == null) || !current.IsReceiverAlive)
                 return;
 
-            current.RequestedSource = HearModel.IsOn ? EABSource.Model : EABSource.Chain;
+            bool isPaused = current.IsTraining;
+
+            // Without a model there is nothing to switch to
+            bool isSwitching = AutoSwitch.IsOn && (player.Model != null) && !isPaused;
+            bool hearModel = autoSwitch.Process(isSwitching, HearModel.IsOn, SwitchSeconds.ProcessValue, samples.Length, sampleRate);
+
+            current.RequestedSource = hearModel ? EABSource.Model : EABSource.Chain;
             current.ShouldMatchLevels = MatchLevels.IsOn;
             current.ShouldPlayChainInMono = MonoPlugins.IsOn;
             current.CurrentModelNumber = player.ModelNumber;
@@ -183,13 +208,41 @@ namespace NamCapture
 
             Span<float> processed = modelOutput.AsSpan(0, samples.Length);
 
-            if (player.Process(samples, processed, (float)ModelQuality.ProcessValue))
+            if (player.Process(samples, processed, (float)ModelQuality.ProcessValue, sampleRate, isPaused))
                 current.Send(processed, Host.CurrentProjectSample, sampleRate);
             else
                 current.SendNothing();
         }
 
         // ---- UI thread ----
+
+        /// <summary>Switches to the other one, by hand: auto switching then stops.</summary>
+        public void Switch()
+        {
+            StopAutoSwitch(!WantsModel);
+        }
+
+        /// <summary>Turns auto switching on, or off: what is heard then stays.</summary>
+        public void SetAutoSwitch(bool isOn)
+        {
+            if (isOn)
+            {
+                AutoSwitch.EditValue = 1;
+
+                return;
+            }
+
+            StopAutoSwitch(WantsModel);
+        }
+
+        void StopAutoSwitch(bool hearModel)
+        {
+            // First, so that nothing else is heard in between
+            HearModel.EditValue = hearModel ? 1 : 0;
+
+            if (AutoSwitch.EditValue >= 0.5)
+                AutoSwitch.EditValue = 0;
+        }
 
         /// <summary>Uses this model, rather than the capture plugin's latest.</summary>
         public void SelectModel(string path)

@@ -13,7 +13,7 @@ It's an early version. It needs [nam-cpu-trainer](https://github.com/mikeoliphan
 
 Training starts once the capture is done. You can close the plugin's window meanwhile, but closing the DAW ends the training.
 
-Everything is saved in a **NamCapture** folder in your documents folder (**Open Folder** opens it). Each capture has a folder of its own there, named by its date, time and name, with the capture (a mono WAV file) and the model (.nam). If you train on the same capture again, the older models are kept, numbered from 1.
+Everything is saved in a **NAM Capture** folder in your documents folder (**Open Folder** opens it). Each capture has a folder of its own there, named by its date, time and name, with the capture (a mono WAV file) and the model (.nam). If you train on the same capture again, the older models are kept, numbered from 1.
 
 The capture's name and the training settings are saved in the DAW project. A new copy of the plugin starts with the trainer GUI's settings, if you have used it. To make the current settings the ones to start with, for the trainer GUI too, click **Save as Default**. That doesn't include the capture's name or the metadata.
 
@@ -23,15 +23,15 @@ If the plugins make stereo sound, only the left channel is captured.
 
 A model is for the sample rate of the project it's captured in. NAM models are normally for 48 kHz, and many players assume that, so use a 48 kHz project unless you want a model for something that runs at another rate.
 
-At other rates, the DAW converts the training signal as it plays it. The plugin makes a converted copy for the trainer too, in the **NamCapture** folder. This needs a version of nam-cpu-trainer after v0.5.0.
+At other rates, the DAW converts the training signal as it plays it. The plugin makes a converted copy for the trainer too, in the **NAM Capture** folder. This needs nam-cpu-trainer v0.6.0 or later.
 
 # Building
 
 You need the .NET 10 SDK.
 
 ```
-git clone --recurse-submodules https://github.com/mikeoliphant/nam-capture-plugin
-cd nam-capture-plugin
+git clone --recurse-submodules https://github.com/mikeoliphant/NamCapture
+cd NamCapture
 dotnet build NamCapturePlugin.slnx -c Release
 ```
 
@@ -39,6 +39,8 @@ The plugin is built in **NamCapturePlugin/bin/Release/net10.0**:
 
 - **clap/NamCapturePlugin**: copy this folder to your CLAP plugin folder (**C:\Program Files\Common Files\CLAP** on Windows, **~/.clap** on Linux)
 - **vst3/NamCapturePlugin.vst3**: copy this to your VST3 plugin folder (**C:\Program Files\Common Files\VST3** on Windows, **~/.vst3** on Linux)
+
+The A/B plugin, **NamABPlugin**, is built the same way, in its own folder. To load models, it needs NeuralAudio's native library, which has to be built first, with CMake: see **Dependencies/nam-cpu-trainer/deps/cpugrad/deps/NeuralAudio/NeuralAudioCSharp/README.md**. Install both plugins from the same build.
 
 **NamCapturePluginHost** runs the plugin as an application, for working on its user interface. It can't capture, as it has no transport.
 

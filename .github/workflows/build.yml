@@ -1,5 +1,6 @@
-# Builds NAM Capture's packages (the plugin as CLAP and VST3, for Windows and Linux), attached to the run as artifacts.
-# See package.yml.
+# Checks that everything compiles: both plugins and the standalone host. It keeps no artifacts, and runs on Linux, as this
+# is a private repository: artifacts count toward the storage quota, and Windows runners use up the minutes faster. The
+# installer is made by hand: package.yml.
 name: Build
 
 on:
@@ -17,6 +18,37 @@ concurrency:
   group: build-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
 jobs:
-  package:
-    uses: ./.github/workflows/package.yml
+  build:
+    name: Build
+    # Nothing is shipped from here, so the runner's glibc doesn't matter
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        submodules: true
+
+    # Only the C# code is used here, so not the submodules' other submodules
+    - name: NeuralAudio's submodule
+      run: |
+        git -C Dependencies/nam-cpu-trainer submodule update --init --depth 1 deps/cpugrad
+        git -C Dependencies/nam-cpu-trainer/deps/cpugrad submodule update --init --depth 1 deps/NeuralAudio
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: 10.0.x
+
+    # It warns that there is no NeuralAudio native library: that's only needed to run NAM AB
+    - name: Build
+      run: |
+        for project in NamCapturePlugin NamABPlugin NamCapturePluginHost; do
+          dotnet build $project/$project.csproj -c Release -p:ContinuousIntegrationBuild=true
+        done

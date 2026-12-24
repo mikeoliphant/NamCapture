@@ -154,6 +154,8 @@ namespace NamCapture
 
             recorder?.Process(input.GetAudioBuffer(0), input.GetAudioBuffer(1), position, isPlaying);
 
+            abReceiver.IsTraining = Trainer.IsTraining;
+
             // Last: the output can be the same memory as the input
             abReceiver.Process(output.GetAudioBuffer(0), output.GetAudioBuffer(1), position, isPlaying);
         }

@@ -52,6 +52,9 @@ namespace NamCapture
         /// <summary>For the A/B plugin to load.</summary>
         public string LatestModelPath { set { link.LatestModelPath = value; } }
 
+        /// <summary>Whether a model is being trained: the A/B plugin then doesn't run one.</summary>
+        public bool IsTraining { set { link.IsTraining = value; } }
+
         public void Initialize(int sampleRate, int maxBlockSize)
         {
             this.sampleRate = sampleRate;

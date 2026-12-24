@@ -29,7 +29,7 @@ namespace NamCapture
     public class ABLink
     {
         // Has to change with anything below that both plugins must agree on
-        const string DataName = "NamCapture.ABLink.3";
+        const string DataName = "NamCapture.ABLink.4";
 
         const int AudioLength = 1 << 17;
         const int NumBlocks = 256;
@@ -63,7 +63,8 @@ namespace NamCapture
         const int HeardSource = 22;
         const int LevelDifference = 23;
         const int MonoChain = 24;
-        const int StateLength = 25;
+        const int Training = 25;
+        const int StateLength = 26;
 
         // What is in texts
         const int LatestModel = 0;
@@ -216,6 +217,15 @@ namespace NamCapture
             }
 
             set { Volatile.Write(ref state[LevelDifference], (value == null) ? UnknownLevel : (long)MathF.Round(value.Value * 1000)); }
+        }
+
+        /// <summary>
+        /// Whether a model is being trained: the computer has better things to do than run another one. Set by the capture plugin.
+        /// </summary>
+        public bool IsTraining
+        {
+            get { return Volatile.Read(ref state[Training]) != 0; }
+            set { Volatile.Write(ref state[Training], value ? 1 : 0); }
         }
 
         /// <summary>Changes with each model, whose level is then measured from the start. Set by the A/B plugin.</summary>

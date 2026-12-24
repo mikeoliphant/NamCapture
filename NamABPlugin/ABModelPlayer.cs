@@ -27,6 +27,12 @@ namespace NamCapture
 
         long modelNumber;
 
+        // How long a model that was paused runs before it's used: it still has what was played before the pause. More than any
+        // model of nam-cpu-trainer looks back.
+        const float WarmUpSeconds = 0.25f;
+
+        int samplesToWarmUp;
+
         /// <summary>The model that runs, or is about to, or null.</summary>
         public ABModel Model { get { return loaded; } }
 
@@ -120,10 +126,16 @@ namespace NamCapture
 
         // ---- audio thread ----
 
-        /// <summary>Runs the model, at a quality from 0 to 1 if it's a packed one. False without a model.</summary>
-        public bool Process(ReadOnlySpan<float> input, Span<float> output, float quality)
+        /// <summary>
+        /// Runs the model, at a quality from 0 to 1 if it's a packed one. False without a model, or while it's paused, which takes
+        /// no processor time.
+        /// </summary>
+        public bool Process(ReadOnlySpan<float> input, Span<float> output, float quality, int sampleRate, bool isPaused)
         {
-            ABModel next = loaded;
+            ABModel next = isPaused ? null : loaded;
+
+            if (isPaused)
+                samplesToWarmUp = (int)(WarmUpSeconds * sampleRate);
 
             if (running == next)
             {
@@ -140,6 +152,15 @@ namespace NamCapture
                 Fade(output, 1, 0);
 
                 return true;
+            }
+
+            if (samplesToWarmUp > 0)
+            {
+                next.Process(input, output, quality);
+
+                samplesToWarmUp -= input.Length;
+
+                return false;
             }
 
             running = next;

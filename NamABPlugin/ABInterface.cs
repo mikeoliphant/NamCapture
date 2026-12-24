@@ -24,6 +24,9 @@ namespace NamCapture
         readonly FittedTextBlock statusText;
         readonly TextToggleButton pluginsButton;
         readonly TextToggleButton modelButton;
+        readonly TextToggleButton autoButton;
+        readonly ParameterControl secondsSlider;
+        readonly FittedTextBlock secondsText;
         readonly FittedTextBlock modelText;
         readonly FittedTextBlock modelDetailText;
         readonly TextToggleButton latestButton;
@@ -65,6 +68,29 @@ namespace NamCapture
             switches.Children.Add(modelButton = SwitchButton("B: Model"));
 
             stack.Children.Add(statusText = Line());
+
+            HorizontalStack autoRow = Row();
+            stack.Children.Add(new Section(autoRow));
+
+            autoRow.Children.Add(autoButton = new TextToggleButton("Auto Switch", "Auto Switch")
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ToolTip = "Keep switching between the plugins and the model, so both hands stay on the guitar. Clicking A or B stops it.",
+                ClickAction = SwitchAuto
+            });
+
+            secondsSlider = ParameterControl.Slider(plugin.SwitchSeconds);
+
+            secondsSlider.ShowName = false;
+            secondsSlider.VerticalAlignment = EVerticalAlignment.Center;
+
+            autoRow.Children.Add(secondsSlider);
+
+            autoRow.Children.Add(secondsText = new FittedTextBlock()
+            {
+                VerticalAlignment = EVerticalAlignment.Center,
+                DesiredWidth = SizeWidth
+            });
 
             VerticalStack modelStack = new VerticalStack()
             {
@@ -174,13 +200,20 @@ namespace NamCapture
             };
         }
 
-        bool HearModel { get { return plugin.HearModel.EditValue >= 0.5; } }
+        bool HearModel { get { return plugin.WantsModel; } }
 
         void Switch()
         {
-            plugin.HearModel.EditValue = HearModel ? 0 : 1;
+            plugin.Switch();
 
             // The click has toggled only one of them
+            ShowState();
+        }
+
+        void SwitchAuto()
+        {
+            plugin.SetAutoSwitch(autoButton.IsPressed);
+
             ShowState();
         }
 
@@ -211,6 +244,9 @@ namespace NamCapture
             qualitySlider.Update();
             ShowSize();
 
+            secondsSlider.Update();
+            ShowSeconds();
+
             secondsNotHeard = isHeard ? 0 : (secondsNotHeard + secondsElapsed);
 
             secondsToUpdate -= secondsElapsed;
@@ -228,6 +264,7 @@ namespace NamCapture
             // The DAW can change them too
             pluginsButton.SetPressed(!HearModel);
             modelButton.SetPressed(HearModel);
+            autoButton.SetPressed(plugin.AutoSwitch.EditValue >= 0.5);
             monoButton.SetPressed(plugin.MonoPlugins.EditValue >= 0.5);
             matchButton.SetPressed(plugin.MatchLevels.EditValue >= 0.5);
             latestButton.SetPressed(plugin.UseLatestModel);
@@ -235,6 +272,7 @@ namespace NamCapture
             ShowStatus();
             ShowModel();
             ShowSize();
+            ShowSeconds();
             ShowLevel();
         }
 
@@ -249,6 +287,8 @@ namespace NamCapture
                 problem = "NAM Capture isn't running";
             else if (HearModel && (plugin.Model == null))
                 problem = "You hear the plugins: there is no model yet";
+            else if (HearModel && link.IsTraining)
+                problem = "You hear the plugins: the model is paused during training";
             else if (secondsNotHeard > SwitchSeconds)
                 problem = "You hear the plugins: the model's sound isn't reaching NAM Capture";
 
@@ -290,6 +330,11 @@ namespace NamCapture
                 text += ". Waiting for the next one to be trained.";
 
             return text;
+        }
+
+        void ShowSeconds()
+        {
+            secondsText.Text = "Every " + plugin.SwitchSeconds.DisplayValue;
         }
 
         void ShowSize()

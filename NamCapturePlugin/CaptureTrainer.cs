@@ -58,6 +58,9 @@ namespace NamCapture
         /// <summary>Whether the training signal is being converted to the capture's sample rate, to train after that.</summary>
         public bool IsPreparing { get; private set; }
 
+        /// <summary>Whether it's working on a model now. For any thread, without <see cref="Lock"/>.</summary>
+        public bool IsTraining { get { return IsPreparing || Runner.IsProcessRunning; } }
+
         /// <summary>Whether there is a run to show: training now, or finished on the last capture.</summary>
         public bool HasRun { get; private set; }
 

@@ -225,7 +225,7 @@ namespace NamCapture
             signalRow.Children.Add(downloadButton = new TextButton("Download")
             {
                 VerticalAlignment = EVerticalAlignment.Stretch,
-                ToolTip = "Download NAM's standard training signal (27 MB) to the NamCapture folder",
+                ToolTip = "Download NAM's standard training signal (27 MB) to the NAM Capture folder",
                 ClickAction = DownloadOrCancel
             });
 
@@ -317,7 +317,7 @@ namespace NamCapture
             buttons.Children.Add(new TextButton("Open Folder")
             {
                 HorizontalAlignment = EHorizontalAlignment.Stretch,
-                ToolTip = "Open the NamCapture folder, where captures and models are saved",
+                ToolTip = "Open the NAM Capture folder, where captures and models are saved",
                 ClickAction = OpenFolder
             });
 
@@ -347,7 +347,9 @@ namespace NamCapture
             AddHelpStep(textStack, "4. Give the capture a name, and click Capture.",
                 "Then render the project, or play it from the start with looping off. It takes 190 seconds to play, but rendering is faster.");
             AddHelpStep(textStack, "5. The model is trained once the capture is done.",
-                "You can close this window meanwhile, but not the DAW. Everything is saved in the NamCapture folder in your documents.");
+                "You can close this window meanwhile, but not the DAW. Everything is saved in the NAM Capture folder in your documents.");
+            AddHelpStep(textStack, "6. To compare the model with your plugins by ear, put the NAM AB plugin before them on this track.",
+                "Keep this plugin after them. Then play your guitar, and switch between the plugins and the model in NAM AB's window.");
 
             Layout.Current.ShowPopup(new InputDialog(textStack,
                 new DialogInput { Text = "Close", CloseOnInput = true, IsPrimary = true, IsCancel = true }), closeOnOutsideClick: false, dimBehind: true);
@@ -449,8 +451,9 @@ namespace NamCapture
 
         void ShowAbout()
         {
-            Layout.Current.ShowPopup(new AboutDialog(plugin.PluginName, typeof(CaptureInterface).Assembly, "https://github.com/mikeoliphant/nam-capture-plugin",
-                "Trains with nam-cpu-trainer: https://github.com/mikeoliphant/nam-cpu-trainer"), closeOnOutsideClick: false, dimBehind: true);
+            // The trainer's project, as this one's is private
+            Layout.Current.ShowPopup(new AboutDialog(plugin.PluginName, typeof(CaptureInterface).Assembly, "https://github.com/mikeoliphant/nam-cpu-trainer",
+                "Trains with nam-cpu-trainer:"), closeOnOutsideClick: false, dimBehind: true);
         }
 
         /// <summary>Takes what was typed in, entered or not.</summary>

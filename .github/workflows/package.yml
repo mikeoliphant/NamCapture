@@ -1,28 +1,21 @@
-# Builds NAM Capture's packages, called by the Build and Release workflows: the plugin (CLAP and VST3), as a zip for
-# Windows and a tarball for Linux.
+# Builds the Windows installer, NamCapture-<version>-setup.exe: by hand (Actions > Package > Run workflow), or called by
+# the Release workflow. It installs both plugins, NAM Capture and NAM AB, as CLAP and VST3.
 #
-# Both are built on Linux. The plugin has no native code of its own, and the AudioPlugSharpBridge package has every
-# platform's adapters: AudioPlugSharpBridgeRuntimeIdentifier chooses the platform to make the bundles for. There is no
-# macOS package, as AudioPlugSharp has no adapters for it.
+# It's made from the folder stage/:
+#   clap/NamCapturePlugin/       vst3/NamCapturePlugin.vst3/
+#   clap/NamABPlugin/            vst3/NamABPlugin.vst3/
+#   README.txt, LICENSE.txt      from Packaging/
+#   licenses/                    the licenses and notices of everything in it, a folder per component
 #
-# A package holds:
-#   clap/NamCapturePlugin/       the CLAP plugin
-#   vst3/NamCapturePlugin.vst3/  the VST3 plugin
-#   README.txt
-#   licenses/                    the licenses and notices of everything in the package, a folder per component
+# nam-cpu-trainer and the .NET runtime aren't in it: the installer offers to download them.
 #
-# nam-cpu-trainer isn't in it: it's installed separately.
-#
-# The artifact is packages: NamCapture-<version>-win-x64.zip and NamCapture-<version>-linux-x64.tar.gz.
+# The artifact is installer.
 name: Package
 
 on:
+  workflow_dispatch:
   workflow_call:
     inputs:
-      version:
-        description: "The version (default: NamCapturePlugin.csproj's)"
-        type: string
-        required: false
       ref:
         description: "The commit to build (default: the workflow's)"
         type: string
@@ -35,9 +28,8 @@ env:
 jobs:
   package:
     name: Package
-    # Nothing native is built here, so the runner's glibc doesn't matter
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: windows-latest
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -47,87 +39,96 @@ jobs:
       uses: actions/checkout@v7
       with:
         ref: ${{ inputs.ref }}
-        # Not recursive: only nam-cpu-trainer's C# code is used, not its own submodules
-        submodules: true
+        # NeuralAudio's native library is built here, and it's three submodules down
+        submodules: recursive
 
     - name: Setup .NET
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
 
-    - name: Version
-      env:
-        REQUESTED_VERSION: ${{ inputs.version }}
+    - name: Install Inno Setup
+      shell: pwsh
       run: |
-        version="$REQUESTED_VERSION"
-        if [ -z "$version" ]; then
-          version=$(dotnet msbuild NamCapturePlugin/NamCapturePlugin.csproj -nologo -getProperty:Version | tr -d '[:space:]')
-        fi
+        if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+
+    - name: Version
+      run: |
+        version=$(dotnet msbuild NamCapturePlugin/NamCapturePlugin.csproj -nologo -getProperty:Version | tr -d '[:space:]')
 
         echo "Version $version"
         echo "VERSION=$version" >> "$GITHUB_ENV"
 
-    # Not in the packages, only to see that it still builds
-    - name: Standalone host
-      run: dotnet build NamCapturePluginHost/NamCapturePluginHost.csproj -c Release -p:ContinuousIntegrationBuild=true
-
-    - name: Plugin
+    # NAM AB's model player, with the options of NeuralAudio's own package. Its C# project takes it from build/.
+    - name: NeuralAudio
+      working-directory: Dependencies/nam-cpu-trainer/deps/cpugrad/deps/NeuralAudio
       run: |
-        for rid in win-x64 linux-x64; do
-          dotnet build NamCapturePlugin/NamCapturePlugin.csproj -c Release -o "build/$rid" \
-            -p:AudioPlugSharpBridgeRuntimeIdentifier=$rid -p:Version="$VERSION" -p:ContinuousIntegrationBuild=true
+        cmake -S . -B build -A x64 -T ClangCL -DBUILD_INTERNAL_STATIC_LSTM=ON -DMULTIFRAME_8X8_CONVOLUTION=0
+        cmake --build build --config Release --parallel 4
+
+    - name: Plugins
+      run: |
+        for project in NamCapturePlugin NamABPlugin; do
+          dotnet build $project/$project.csproj -c Release -p:ContinuousIntegrationBuild=true
         done
 
     - name: Assemble
-      # The bundles carry every platform's native libraries: keep the package's platform's only
+      # Without the other platforms' native libraries, the debug symbols and the doc comments
       run: |
-        for rid in win-x64 linux-x64; do
-          out="build/$rid"
-          stage="stage/$rid"
+        mkdir -p stage/clap stage/vst3
 
-          mkdir -p "$stage/clap" "$stage/vst3"
-          cp -r "$out/clap/NamCapturePlugin" "$stage/clap/"
-          cp -r "$out/vst3/NamCapturePlugin.vst3" "$stage/vst3/"
+        for plugin in NamCapturePlugin NamABPlugin; do
+          out="$plugin/bin/Release/net10.0"
 
-          for runtimes in "$stage"/clap/NamCapturePlugin/runtimes "$stage"/vst3/NamCapturePlugin.vst3/Contents/*/runtimes; do
-            find "$runtimes" -mindepth 1 -maxdepth 1 -type d ! -name "$rid" -exec rm -rf {} +
-          done
-
-          cp Packaging/README.txt "$stage/"
+          cp -r "$out/clap/$plugin" stage/clap/
+          cp -r "$out/vst3/$plugin.vst3" stage/vst3/
         done
 
-    # Each package has its own platform's adapters and native libraries
+        find stage -path '*/runtimes/*' -prune -type d ! -name win-x64 -exec rm -rf {} +
+        find stage -type f \( -name '*.pdb' -o -name '*.xml' \) -delete
+
+        cp Packaging/README.txt Packaging/LICENSE.txt stage/
+
     - name: Check the bundles
       run: |
         check() {
           local file
-          for file in "${@:2}"; do
+          for file in "$@"; do
             [ -f "$file" ] || { echo "missing $file"; exit 1; }
-            file -b "$file" | grep -q "^$1.*x86-64" || { echo "$file isn't $1 x86-64: $(file -b "$file")"; exit 1; }
+            file -b "$file" | grep -q '^PE32+.*x86-64' || { echo "$file isn't Windows x64: $(file -b "$file")"; exit 1; }
             echo "$file: ok"
           done
         }
 
-        win=stage/win-x64
-        check PE32+ $win/clap/NamCapturePlugin/NamCapturePlugin.clap \
-          $win/vst3/NamCapturePlugin.vst3/Contents/x86_64-win/NamCapturePlugin.vst3 \
-          $win/{clap/NamCapturePlugin,vst3/NamCapturePlugin.vst3/Contents/x86_64-win}/runtimes/win-x64/native/{audiodecode-capi,audiodsp-capi,nfd}.dll
+        for plugin in NamCapturePlugin NamABPlugin; do
+          clap="stage/clap/$plugin"
+          vst3="stage/vst3/$plugin.vst3/Contents/x86_64-win"
 
-        linux=stage/linux-x64
-        check ELF $linux/clap/NamCapturePlugin/NamCapturePlugin.clap \
-          $linux/vst3/NamCapturePlugin.vst3/Contents/x86_64-linux/NamCapturePlugin.so \
-          $linux/{clap/NamCapturePlugin,vst3/NamCapturePlugin.vst3/Contents/x86_64-linux}/runtimes/linux-x64/native/{libaudiodecode-capi,libaudiodsp-capi,nfd}.so
+          check "$clap/$plugin.clap" "$vst3/$plugin.vst3"
 
-    # The licenses of the NuGet packages with their own (a new one is added here), and nam-cpu-trainer's (for
-    # NamTrainerShared). The plugin's own goes in once the repository has one.
+          for bundle in "$clap" "$vst3"; do
+            check "$bundle/runtimes/win-x64/native/nfd.dll"
+
+            if [ $plugin = NamCapturePlugin ]; then
+              check "$bundle"/runtimes/win-x64/native/{audiodecode-capi,audiodsp-capi,audiodsp-capi-avx2}.dll
+            else
+              check "$bundle"/NeuralAudioCAPI{,-avx2}.dll
+            fi
+          done
+        done
+
+        if find stage -name '*.so' -o -name '*.dylib' | grep .; then echo "other platforms' libraries"; exit 1; fi
+
+    # The licenses of the NuGet packages with their own (a new one is added here), and NeuralAudio's. NamTrainerShared, from
+    # nam-cpu-trainer, is the author's own, and comes under Packaging/LICENSE.txt here.
     - name: Licenses
       run: |
         # A NuGet package's notices, from its root in the NuGet cache (the version the build restored)
         package_notices() {
           local dir
           dir=$(ls -d ~/.nuget/packages/$1/*/ | sort -V | tail -1)
-          mkdir -p licenses/$2
-          cp "${dir}LICENSE" "${dir}THIRD-PARTY-NOTICES.txt" licenses/$2/
+          mkdir -p stage/licenses/$2
+          cp "${dir}LICENSE" "${dir}THIRD-PARTY-NOTICES.txt" stage/licenses/$2/
         }
 
         package_notices audioplugsharp AudioPlugSharp
@@ -135,35 +136,25 @@ jobs:
         package_notices audiodecode AudioDecode
         package_notices audiodsp AudioDsp
 
-        mkdir -p licenses/nam-cpu-trainer
-        cp Dependencies/nam-cpu-trainer/LICENSE licenses/nam-cpu-trainer/
+        neuralaudio=Dependencies/nam-cpu-trainer/deps/cpugrad/deps/NeuralAudio
+        mkdir -p stage/licenses/NeuralAudio
+        cp $neuralaudio/LICENSE $neuralaudio/THIRD-PARTY-NOTICES.txt stage/licenses/NeuralAudio/
 
-        for rid in win-x64 linux-x64; do
-          cp -r licenses "stage/$rid/"
+        ls stage/licenses
 
-          if [ -f LICENSE ]; then cp LICENSE "stage/$rid/"; fi
-        done
-
-        ls licenses
-
-    # The tarball has everything in a folder named as itself
-    - name: Archive
+    - name: Installer
+      shell: pwsh
       run: |
-        mkdir -p packages
+        & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\stage" "/DOutputDir=$PWD\packages" Packaging\NamCapture.iss
+        if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 
-        (cd stage/win-x64 && zip -qr "../../packages/NamCapture-$VERSION-win-x64.zip" .)
-
-        tar -czf "packages/NamCapture-$VERSION-linux-x64.tar.gz" --owner=0 --group=0 \
-          --transform "s,^,NamCapture-$VERSION-linux-x64/," -C stage/linux-x64 clap vst3 licenses README.txt \
-          $([ -f LICENSE ] && echo LICENSE)
-
-        ls -l packages
+        Get-ChildItem packages
 
     - name: Upload
       uses: actions/upload-artifact@v7
       with:
-        name: packages
+        name: installer
         path: packages/
         if-no-files-found: error
         # A private repository's artifacts count toward the storage quota
-        retention-days: 3
+        retention-days: 2
