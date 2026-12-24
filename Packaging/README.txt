@@ -43,6 +43,9 @@ training.
 
 Captures and models (.nam) are saved in the NAM Capture folder in your documents folder. "Open Folder" opens it.
 
+Please respect the wishes of the people who made the plugins you capture: don't share models of their plugins unless
+they're OK with it.
+
 
 COMPARING BY EAR
 
