@@ -29,6 +29,7 @@ namespace NamCapture
         readonly TextToggleButton latestButton;
         readonly ParameterControl qualitySlider;
         readonly FittedTextBlock sizeText;
+        readonly TextToggleButton monoButton;
         readonly TextToggleButton matchButton;
         readonly FittedTextBlock levelText;
 
@@ -125,6 +126,13 @@ namespace NamCapture
             HorizontalStack levelRow = Row();
             stack.Children.Add(new Section(levelRow));
 
+            levelRow.Children.Add(monoButton = new TextToggleButton("Plugins in Mono", "Plugins in Mono")
+            {
+                VerticalAlignment = EVerticalAlignment.Stretch,
+                ToolTip = "Play only the plugins' left channel, on both sides: what NAM Capture records. Off, you also hear their stereo effects, which a model can't have.",
+                ClickAction = delegate { plugin.MonoPlugins.EditValue = monoButton.IsPressed ? 1 : 0; }
+            });
+
             levelRow.Children.Add(matchButton = new TextToggleButton("Match Levels", "Match Levels")
             {
                 VerticalAlignment = EVerticalAlignment.Stretch,
@@ -220,6 +228,7 @@ namespace NamCapture
             // The DAW can change them too
             pluginsButton.SetPressed(!HearModel);
             modelButton.SetPressed(HearModel);
+            monoButton.SetPressed(plugin.MonoPlugins.EditValue >= 0.5);
             matchButton.SetPressed(plugin.MatchLevels.EditValue >= 0.5);
             latestButton.SetPressed(plugin.UseLatestModel);
 
@@ -307,10 +316,9 @@ namespace NamCapture
             string amount = Math.Abs(difference.Value).ToString("f1") + " dB";
 
             if (amount == (0f).ToString("f1") + " dB")
-                levelText.Text = "The model is as loud as the plugins";
+                levelText.Text = "Model: the same level";
             else
-                levelText.Text = $"The model is {amount} {((difference > 0) ? "quieter" : "louder")} than the plugins" +
-                    ((plugin.MatchLevels.EditValue >= 0.5) ? ", and adjusted for that" : "");
+                levelText.Text = $"Model: {amount} {((difference > 0) ? "quieter" : "louder")}" + ((plugin.MatchLevels.EditValue >= 0.5) ? ", adjusted" : "");
         }
     }
 }

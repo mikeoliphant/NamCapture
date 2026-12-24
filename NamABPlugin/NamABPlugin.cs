@@ -71,6 +71,12 @@ namespace NamCapture
         /// </summary>
         public BoolParameter MatchLevels { get; } = new() { ID = "MatchLevels", Name = "Match Levels" };
 
+        /// <summary>
+        /// Whether to hear the plugins as they were captured: only their left channel, on both sides. Otherwise stereo effects are
+        /// a difference that the model can't help.
+        /// </summary>
+        public BoolParameter MonoPlugins { get; } = new() { ID = "MonoPlugins", Name = "Plugins in Mono", DefaultValue = 1 };
+
         /// <summary>Which size of a packed model to use: 0 is the smallest, 1 the largest.</summary>
         public AudioPluginParameter ModelQuality { get; } = new() { ID = "ModelQuality", Name = "Model Quality", MinValue = 0, MaxValue = 1, DefaultValue = 1, ValueFormat = "{0:0.00}" };
 
@@ -99,6 +105,7 @@ namespace NamCapture
             AddParameter(HearModel);
             AddParameter(MatchLevels);
             AddParameter(ModelQuality);
+            AddParameter(MonoPlugins);
 
             base.Initialize();
         }
@@ -164,6 +171,7 @@ namespace NamCapture
 
             current.RequestedSource = HearModel.IsOn ? EABSource.Model : EABSource.Chain;
             current.ShouldMatchLevels = MatchLevels.IsOn;
+            current.ShouldPlayChainInMono = MonoPlugins.IsOn;
             current.CurrentModelNumber = player.ModelNumber;
 
             if (samples.Length > modelOutput.Length)

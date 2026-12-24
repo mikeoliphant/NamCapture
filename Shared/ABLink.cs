@@ -29,7 +29,7 @@ namespace NamCapture
     public class ABLink
     {
         // Has to change with anything below that both plugins must agree on
-        const string DataName = "NamCapture.ABLink.2";
+        const string DataName = "NamCapture.ABLink.3";
 
         const int AudioLength = 1 << 17;
         const int NumBlocks = 256;
@@ -62,7 +62,8 @@ namespace NamCapture
         const int MatchLevels = 21;
         const int HeardSource = 22;
         const int LevelDifference = 23;
-        const int StateLength = 24;
+        const int MonoChain = 24;
+        const int StateLength = 25;
 
         // What is in texts
         const int LatestModel = 0;
@@ -190,6 +191,16 @@ namespace NamCapture
         {
             get { return Volatile.Read(ref state[MatchLevels]) != 0; }
             set { Volatile.Write(ref state[MatchLevels], value ? 1 : 0); }
+        }
+
+        /// <summary>
+        /// Whether the capture plugin should play only the chain's left channel, on both sides: what it captures. Set by the A/B
+        /// plugin.
+        /// </summary>
+        public bool ShouldPlayChainInMono
+        {
+            get { return Volatile.Read(ref state[MonoChain]) != 0; }
+            set { Volatile.Write(ref state[MonoChain], value ? 1 : 0); }
         }
 
         /// <summary>

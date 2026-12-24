@@ -4,8 +4,8 @@ namespace NamCapture
 {
     /// <summary>
     /// Plays what the A/B plugin at the start of the chain sends (<see cref="ABLink"/>), a model's output, instead of the chain,
-    /// when it asks for that. It also measures how loud both are, and can make the model as loud as the chain. Without an A/B
-    /// plugin, it does nothing.
+    /// when it asks for that. It also measures how loud both are, and can make the model as loud as the chain, and the chain
+    /// mono, as the model is. Without a model from an A/B plugin, it does nothing.
     /// </summary>
     public class ABReceiver
     {
@@ -33,6 +33,9 @@ namespace NamCapture
 
         // 0 is the chain, 1 is the model
         float mix;
+
+        // The same for the chain: 0 is as it is, 1 is its left channel on both sides
+        float monoMix;
 
         float modelGain = 1;
 
@@ -71,21 +74,26 @@ namespace NamCapture
             if (!link.Receive(model, position, isPlaying, sampleRate))
             {
                 mix = 0;
+                monoMix = 0;
                 link.Heard = EABSource.Chain;
 
                 return;
             }
 
-            MeasureLevels(left, right, model);
+            bool isMono = link.ShouldPlayChainInMono;
 
+            // As it's heard
+            MeasureLevels(left, isMono ? left : right, model);
+
+            float monoTarget = isMono ? 1 : 0;
             float target = (link.RequestedSource == EABSource.Model) ? 1 : 0;
 
             link.Heard = (target == 1) ? EABSource.Model : EABSource.Chain;
 
             float targetGain = link.ShouldMatchLevels ? MathF.Pow(10, (link.LevelDifferenceDB ?? 0) / 20) : 1;
 
-            // Not heard: ready for when it is
-            if ((mix == 0) && (target == 0))
+            // Nothing to change. The gain is ready for when the model is heard.
+            if ((mix == 0) && (target == 0) && (monoMix == 0) && (monoTarget == 0))
             {
                 modelGain = targetGain;
 
@@ -97,14 +105,23 @@ namespace NamCapture
 
             for (int i = 0; i < left.Length; i++)
             {
-                mix = (target > mix) ? Math.Min(target, mix + step) : Math.Max(target, mix - step);
+                mix = MoveTowards(mix, target, step);
+                monoMix = MoveTowards(monoMix, monoTarget, step);
                 modelGain += (targetGain - modelGain) * gainStep;
 
                 float sample = model[i] * modelGain;
 
+                // The left channel as it was, so before the model is mixed in
+                right[i] += (left[i] - right[i]) * monoMix;
+
                 left[i] += (sample - left[i]) * mix;
                 right[i] += (sample - right[i]) * mix;
             }
+        }
+
+        static float MoveTowards(float value, float target, float step)
+        {
+            return (target > value) ? Math.Min(target, value + step) : Math.Max(target, value - step);
         }
 
         void MeasureLevels(ReadOnlySpan<float> left, ReadOnlySpan<float> right, ReadOnlySpan<float> model)
