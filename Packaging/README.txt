@@ -58,6 +58,14 @@ If NAM AB says it's not connected, your DAW may be running each plugin in a proc
 default. The two plugins have to run in the same one.
 
 
+FEEDBACK
+
+This is a beta version, so please say what works and what doesn't: contact@nostatic.org
+
+For a problem, it helps to give the version (in NAM Capture's About), your DAW, and whether you use the CLAP or the VST3
+plugin.
+
+
 LICENSES
 
 LICENSE.txt has the terms for this beta. The licenses folder has the licenses of the other software in it.
