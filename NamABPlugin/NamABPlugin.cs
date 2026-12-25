@@ -56,7 +56,7 @@ namespace NamCapture
             SampleFormatsSupported = EAudioBitsPerSample.Bits32;
 
             EditorWidth = 720;
-            EditorHeight = 345;
+            EditorHeight = 347;
 
             SaveStateData = new NamABSaveState();
         }

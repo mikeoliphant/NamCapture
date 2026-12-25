@@ -11,7 +11,7 @@
 		NamTrainerShared uses. Also AudioDecode (reading and writing WAV files) and AudioDsp (resampling).
 	-->
 	<PropertyGroup>
-		<AudioPlugSharpVersion>0.9.0-preview.1</AudioPlugSharpVersion>
+		<AudioPlugSharpVersion>0.9.0-preview.2</AudioPlugSharpVersion>
 		<AudioDecodeVersion>0.1.0</AudioDecodeVersion>
 		<AudioDspVersion>0.1.0-preview.1</AudioDspVersion>
 	</PropertyGroup>

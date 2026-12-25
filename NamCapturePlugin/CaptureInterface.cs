@@ -44,6 +44,9 @@ namespace NamCapture
 
         const float LogoHeight = 112;
 
+        // Lines up the file rows' boxes
+        const float FileLabelWidth = 220;
+
         // Room for the name and all the lines under it, so nothing below moves when a line comes or goes
         const float HeaderHeight = 116;
 
@@ -219,8 +222,8 @@ namespace NamCapture
             };
             stack.Children.Add(new Section(settingsStack));
 
-            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav"));
-            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*"));
+            settingsStack.Children.Add(signalRow = new FileRow("Training signal:", options.InputPath, "Wave Files", "wav") { LabelWidth = FileLabelWidth });
+            settingsStack.Children.Add(trainerRow = new FileRow("Trainer:", options.TrainerPath, "nam-cpu-trainer", OperatingSystem.IsWindows() ? "exe" : "*") { LabelWidth = FileLabelWidth });
 
             signalRow.Children.Add(downloadButton = new TextButton("Download")
             {
@@ -245,7 +248,7 @@ namespace NamCapture
                 VerticalAlignment = EVerticalAlignment.Stretch,
                 Visible = false,
                 ToolTip = "Open nam-cpu-trainer's download page in your browser",
-                ClickAction = delegate { AboutDialog.OpenUrl(TrainerDownloadUrl); }
+                ClickAction = delegate { Layout.Current.OpenExternal(TrainerDownloadUrl); }
             });
 
             signalRow.ChangedAction = ReadPaths;
@@ -399,7 +402,7 @@ namespace NamCapture
                 logShown = !logShown;
 
                 if (logShown)
-                    logPanel.ShowEnd(logLines);
+                    logPanel.ShowLines(logLines);
             }
 
             if (secondsShowingSaved > 0)
@@ -452,8 +455,8 @@ namespace NamCapture
         void ShowAbout()
         {
             // The trainer's project, as this one's is private
-            Layout.Current.ShowPopup(new AboutDialog(plugin.PluginName, typeof(CaptureInterface).Assembly, "https://github.com/mikeoliphant/nam-cpu-trainer",
-                "Trains with nam-cpu-trainer:"), closeOnOutsideClick: false, dimBehind: true);
+            Layout.Current.ShowPopup(new AboutDialog(plugin.PluginName, typeof(CaptureInterface).Assembly, "Copyright (c) 2026 Mike Oliphant",
+                "https://github.com/mikeoliphant/nam-cpu-trainer", "Trains with nam-cpu-trainer:"), closeOnOutsideClick: false, dimBehind: true);
         }
 
         /// <summary>Takes what was typed in, entered or not.</summary>
@@ -761,7 +764,7 @@ namespace NamCapture
             logLines.AddRange(trainer.Runner.LogLines);
 
             if (logShown)
-                logPanel.ShowEnd(logLines);
+                logPanel.ShowLines(logLines);
         }
 
         void ShowState()
