@@ -7,7 +7,7 @@ SPDX-License-Identifier: GPL-3.0-only
 
 	<!-- Both plugins' version, as they are released together (and have to be from the same version to connect) -->
 	<PropertyGroup>
-		<NamCaptureVersion>0.1.0-beta.1</NamCaptureVersion>
+		<NamCaptureVersion>0.1.0</NamCaptureVersion>
 	</PropertyGroup>
 
 	<!--
