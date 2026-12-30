@@ -1,4 +1,4 @@
-NAM Capture (beta)
+NAM Capture
 Copyright (c) 2026 Mike Oliphant
 
 Two plugins for a DAW (Digital Audio Workstation):
@@ -63,7 +63,7 @@ default. The two plugins have to run in the same one.
 
 FEEDBACK
 
-This is a beta version, so please say what works and what doesn't: contact@nostatic.org
+Please say what works and what doesn't: contact@nostatic.org
 
 For a problem, it helps to give the version (in NAM Capture's About), your DAW, and whether you use the CLAP or the VST3
 plugin.
