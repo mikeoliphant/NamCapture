@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
+SPDX-License-Identifier: GPL-3.0-only
+-->
+
 <Project>
 
 	<!-- Both plugins' version, as they are released together (and have to be from the same version to connect) -->

@@ -1,6 +1,10 @@
+; SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
+; SPDX-License-Identifier: GPL-3.0-only
+
 ; NAM Capture's Windows installer (Inno Setup 6), built by the Package workflow, which passes:
 ;   AppVersion  the version (NamCaptureVersion in Directory.Build.props)
-;   SourceDir   the assembled folder: both plugins' bundles in clap\ and vst3\, README.txt, LICENSE.txt and licenses\
+;   SourceDir   the assembled folder: both plugins' bundles in clap\ and vst3\, README.txt, LICENSE.txt,
+;               THIRD-PARTY-NOTICES.txt and licenses\
 ;   OutputDir   where the installer goes
 
 #ifndef AppVersion
@@ -45,6 +49,7 @@ Type: filesandordirs; Name: "{autocf64}\VST3\NamABPlugin.vst3"
 [Files]
 Source: "{#SourceDir}\README.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 Source: "{#SourceDir}\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; The plugins go where DAWs look for them: Common Files\CLAP and Common Files\VST3, in Program Files for everyone, or
 ; in %LOCALAPPDATA%\Programs\Common for the current user ({autocf64} is whichever the installation is).

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Makes a release, by hand (Actions > Release > Run workflow): builds the Windows installer (package.yml) and creates a
 # draft GitHub release on the tag v<version>, with the installer attached and no notes. Unlike a workflow's artifacts, a
 # release's files don't expire, and don't count toward the storage quota.

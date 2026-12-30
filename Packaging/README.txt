@@ -71,4 +71,7 @@ plugin.
 
 LICENSES
 
-LICENSE.txt has the terms for this beta. The licenses folder has the licenses of the other software in it.
+NAM Capture and NAM AB are free software, under the GNU General Public License v3 (see LICENSE.txt). Their source is at
+https://github.com/mikeoliphant/NamCapture.
+
+THIRD-PARTY-NOTICES.txt and the licenses folder have the licenses of the other software in them.

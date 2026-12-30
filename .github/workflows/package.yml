@@ -1,10 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Builds the Windows installer, NamCapture-<version>-setup.exe: by hand (Actions > Package > Run workflow), or called by
 # the Release workflow. It installs both plugins, NAM Capture and NAM AB, as CLAP and VST3.
 #
 # It's made from the folder stage/:
 #   clap/NamCapturePlugin/       vst3/NamCapturePlugin.vst3/
 #   clap/NamABPlugin/            vst3/NamABPlugin.vst3/
-#   README.txt, LICENSE.txt      from Packaging/
+#   README.txt                   from Packaging/
+#   LICENSE.txt, THIRD-PARTY-NOTICES.txt   the repository's own
 #   licenses/                    the licenses and notices of everything in it, a folder per component
 #
 # nam-cpu-trainer and the .NET runtime aren't in it: the installer offers to download them.
@@ -87,7 +91,8 @@ jobs:
         find stage -path '*/runtimes/*' -prune -type d ! -name win-x64 -exec rm -rf {} +
         find stage -type f \( -name '*.pdb' -o -name '*.xml' \) -delete
 
-        cp Packaging/README.txt Packaging/LICENSE.txt stage/
+        cp Packaging/README.txt THIRD-PARTY-NOTICES.txt stage/
+        cp LICENSE stage/LICENSE.txt
 
     - name: Check the bundles
       run: |
@@ -120,7 +125,7 @@ jobs:
         if find stage -name '*.so' -o -name '*.dylib' | grep .; then echo "other platforms' libraries"; exit 1; fi
 
     # The licenses of the NuGet packages with their own (a new one is added here), and NeuralAudio's. NamTrainerShared, from
-    # nam-cpu-trainer, is the author's own, and comes under Packaging/LICENSE.txt here.
+    # nam-cpu-trainer, has the same license as this (LICENSE).
     - name: Licenses
       run: |
         # A NuGet package's notices, from its root in the NuGet cache (the version the build restored)

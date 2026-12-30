@@ -19,6 +19,8 @@ The capture's name and the training settings are saved in the DAW project. A new
 
 If the plugins make stereo sound, only the left channel is captured.
 
+Please respect the wishes of the people who made the plugins you capture: don't share models of their plugins unless they're OK with it.
+
 ## Sample rates
 
 A model is for the sample rate of the project it's captured in. NAM models are normally for 48 kHz, and many players assume that, so use a 48 kHz project unless you want a model for something that runs at another rate.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
+// SPDX-License-Identifier: GPL-3.0-only
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -454,9 +457,8 @@ namespace NamCapture
 
         void ShowAbout()
         {
-            // The trainer's project, as this one's is private
             Layout.Current.ShowPopup(new AboutDialog(plugin.PluginName, typeof(CaptureInterface).Assembly, "Copyright (c) 2026 Mike Oliphant",
-                "https://github.com/mikeoliphant/nam-cpu-trainer", "Trains with nam-cpu-trainer:"), closeOnOutsideClick: false, dimBehind: true);
+                "https://github.com/mikeoliphant/NamCapture", "Trains with nam-cpu-trainer"), closeOnOutsideClick: false, dimBehind: true);
         }
 
         /// <summary>Takes what was typed in, entered or not.</summary>

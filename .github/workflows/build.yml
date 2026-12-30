@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
+# SPDX-License-Identifier: GPL-3.0-only
+
 # Checks that everything compiles: both plugins and the standalone host. It keeps no artifacts, and runs on Linux, as this
 # is a private repository: artifacts count toward the storage quota, and Windows runners use up the minutes faster. The
 # installer is made by hand: package.yml.
@@ -8,10 +11,10 @@ on:
   # Pull requests, and pushes to main only: a push to a pull request's branch runs once, as the pull request.
   # Documentation-only changes run nothing.
   pull_request:
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt']
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'LICENSE', 'THIRD-PARTY-NOTICES.txt']
 
 # One run per branch or pull request: a newer push cancels the run still going for the older one
 concurrency:
@@ -23,6 +26,19 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # Every file must carry SPDX copyright and license information (REUSE): a header, or an entry in REUSE.toml
+  reuse:
+    name: REUSE compliance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Lint
+      run: pipx run --spec "reuse[charset-normalizer]" reuse lint
+
   build:
     name: Build
     # Nothing is shipped from here, so the runner's glibc doesn't matter
