@@ -9,16 +9,36 @@ Two plugins for a DAW (Digital Audio Workstation):
 
 WHAT THEY NEED
 
-- 64-bit Windows, and a DAW that can use CLAP or VST3 plugins.
+- 64-bit (x64) Windows or Linux, and a DAW that can use CLAP or VST3 plugins. On Linux, the plugins need glibc
+  2.35 or later (Ubuntu 22.04, for example), and nam-cpu-trainer 2.39 or later (Ubuntu 24.04).
 
-- The .NET 10 Desktop Runtime (x64):
+- The .NET 10 runtime (x64). On Windows, it has to be the Desktop Runtime:
   https://dotnet.microsoft.com/en-us/download/dotnet/10.0
 
 - nam-cpu-trainer, v0.6.0 or later, which trains the models:
   https://github.com/mikeoliphant/nam-cpu-trainer/releases/latest
 
-The installer offers to download the last two if it doesn't find them. If the plugins don't show up in your DAW, have it
-scan for new plugins. To update, close the DAW and run the new installer.
+The Windows installer offers to download the last two if it doesn't find them.
+
+
+INSTALLING
+
+With the Windows installer, there is nothing else to do. To update, close the DAW and run the new installer.
+
+From the .zip (Windows) or .tgz (Linux), copy the plugins to where your DAW looks for them. You only need one kind, CLAP
+or VST3, but install both plugins, from the same version:
+
+- CLAP: the two folders in "clap", to
+    Windows: C:\Program Files\Common Files\CLAP
+    Linux:   ~/.clap
+
+- VST3: the two folders in "vst3", to
+    Windows: C:\Program Files\Common Files\VST3
+    Linux:   ~/.vst3
+
+Copy the whole folders, as the plugins need the files in them. To update, close the DAW and delete the old folders first.
+
+If the plugins don't show up in your DAW, have it scan for new plugins.
 
 
 CAPTURING AND TRAINING
@@ -31,8 +51,8 @@ CAPTURING AND TRAINING
 3. If NAM Capture hasn't found nam-cpu-trainer, select its program file. If you don't have the training signal, click
    Download.
 
-4. Put the training signal on the track, at the very start of the project. You can drag it there with "Drag to Track".
-   Turn off any warping, stretching or fades on it.
+4. Put the training signal on the track, at the very start of the project. On Windows, you can drag it there with
+   "Drag to Track". Turn off any warping, stretching or fades on it.
 
 5. Type a name for what you're capturing, if you like, and click Capture. Then render the project from the start (190
    seconds of it, or more), or play it with looping off. Rendering is much faster, but some DAWs may render with a copy

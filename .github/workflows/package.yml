@@ -1,19 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
 # SPDX-License-Identifier: GPL-3.0-only
 
-# Builds the Windows installer, NamCapture-<version>-setup.exe: by hand (Actions > Package > Run workflow), or called by
-# the Release workflow. It installs both plugins, NAM Capture and NAM AB, as CLAP and VST3.
+# Builds the downloads: by hand (Actions > Package > Run workflow), or called by the Release workflow. Each has both
+# plugins, NAM Capture and NAM AB, as CLAP and VST3:
+#   NamCapture-<version>-setup.exe        the Windows installer
+#   NamCapture-<version>-win-x64.zip      the same files, to copy by hand
+#   NamCapture-<version>-linux-x64.tgz    for Linux, in a NamCapture folder
 #
-# It's made from the folder stage/:
-#   clap/NamCapturePlugin/       vst3/NamCapturePlugin.vst3/
-#   clap/NamABPlugin/            vst3/NamABPlugin.vst3/
+# They're made from the folder stage/NamCapture/ (<vst3> is x86_64-win or x86_64-linux):
+#   clap/NamCapturePlugin/       vst3/NamCapturePlugin.vst3/Contents/<vst3>/
+#   clap/NamABPlugin/            vst3/NamABPlugin.vst3/Contents/<vst3>/
 #   README.txt                   from Packaging/
 #   LICENSE.txt, THIRD-PARTY-NOTICES.txt   the repository's own
 #   licenses/                    the licenses and notices of everything in it, a folder per component
 #
-# nam-cpu-trainer and the .NET runtime aren't in it: the installer offers to download them.
+# nam-cpu-trainer and the .NET runtime aren't in them: the installer offers to download them.
 #
-# The artifact is installer.
+# The artifacts are package-win-x64 and package-linux-x64.
 name: Package
 
 on:
@@ -30,13 +33,26 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # Linux is built on Ubuntu 22.04 on purpose: NeuralAudio's library needs the glibc it's built with, or newer (2.35).
+  # The libraries from the NuGet packages need the same.
   package:
-    name: Package
-    runs-on: windows-latest
+    name: Package (${{ matrix.rid }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rid: win-x64
+            os: windows-latest
+          - rid: linux-x64
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
       run:
         shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+      STAGE: stage/NamCapture
 
     steps:
     - name: Checkout
@@ -51,7 +67,15 @@ jobs:
       with:
         dotnet-version: 10.0.x
 
+    # As NeuralAudio's own package is built
+    - name: Setup Clang
+      if: runner.os == 'Linux'
+      uses: egor-tensin/setup-clang@v2
+      with:
+        version: '22'
+
     - name: Install Inno Setup
+      if: runner.os == 'Windows'
       shell: pwsh
       run: |
         if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
@@ -67,7 +91,11 @@ jobs:
     - name: NeuralAudio
       working-directory: Dependencies/nam-cpu-trainer/deps/cpugrad/deps/NeuralAudio
       run: |
-        cmake -S . -B build -A x64 -T ClangCL -DBUILD_INTERNAL_STATIC_LSTM=ON -DMULTIFRAME_8X8_CONVOLUTION=0
+        options="-DCMAKE_BUILD_TYPE=Release -DBUILD_INTERNAL_STATIC_LSTM=ON -DMULTIFRAME_8X8_CONVOLUTION=0"
+        if [ "$RUNNER_OS" = "Windows" ]; then options="$options -A x64 -T ClangCL"; fi
+        if [ "$RUNNER_OS" = "Linux" ]; then export CC=clang CXX=clang++; fi
+
+        cmake -S . -B build $options
         cmake --build build --config Release --parallel 4
 
     - name: Plugins
@@ -79,50 +107,74 @@ jobs:
     - name: Assemble
       # Without the other platforms' native libraries, the debug symbols and the doc comments
       run: |
-        mkdir -p stage/clap stage/vst3
+        mkdir -p $STAGE/clap $STAGE/vst3
 
         for plugin in NamCapturePlugin NamABPlugin; do
           out="$plugin/bin/Release/net10.0"
 
-          cp -r "$out/clap/$plugin" stage/clap/
-          cp -r "$out/vst3/$plugin.vst3" stage/vst3/
+          cp -r "$out/clap/$plugin" $STAGE/clap/
+          cp -r "$out/vst3/$plugin.vst3" $STAGE/vst3/
         done
 
-        find stage -path '*/runtimes/*' -prune -type d ! -name win-x64 -exec rm -rf {} +
-        find stage -type f \( -name '*.pdb' -o -name '*.xml' \) -delete
+        find $STAGE -path '*/runtimes/*' -prune -type d ! -name $RID -exec rm -rf {} +
+        find $STAGE -type f \( -name '*.pdb' -o -name '*.xml' \) -delete
 
-        cp Packaging/README.txt THIRD-PARTY-NOTICES.txt stage/
-        cp LICENSE stage/LICENSE.txt
+        cp Packaging/README.txt THIRD-PARTY-NOTICES.txt $STAGE/
+        cp LICENSE $STAGE/LICENSE.txt
 
     - name: Check the bundles
       run: |
+        # The kind of file, a native library's prefix and extension, the VST3 folder and its plugin's extension, and the
+        # other platforms' libraries
+        if [ $RID = win-x64 ]; then
+          kind='PE32+'; lib=''; ext=dll; vst3_dir=x86_64-win; vst3_ext=vst3; others='.*\.(so|dylib)'
+        else
+          kind='ELF'; lib=lib; ext=so; vst3_dir=x86_64-linux; vst3_ext=so; others='.*\.dylib|.*/(nfd|.*-capi.*|NeuralAudioCAPI.*)\.dll'
+        fi
+
         check() {
           local file
           for file in "$@"; do
             [ -f "$file" ] || { echo "missing $file"; exit 1; }
-            file -b "$file" | grep -q '^PE32+.*x86-64' || { echo "$file isn't Windows x64: $(file -b "$file")"; exit 1; }
+            file -b "$file" | grep -q "^$kind.*x86-64" || { echo "$file isn't $kind x86-64: $(file -b "$file")"; exit 1; }
             echo "$file: ok"
           done
         }
 
         for plugin in NamCapturePlugin NamABPlugin; do
-          clap="stage/clap/$plugin"
-          vst3="stage/vst3/$plugin.vst3/Contents/x86_64-win"
+          clap="$STAGE/clap/$plugin"
+          vst3="$STAGE/vst3/$plugin.vst3/Contents/$vst3_dir"
 
-          check "$clap/$plugin.clap" "$vst3/$plugin.vst3"
+          check "$clap/$plugin.clap" "$vst3/$plugin.$vst3_ext"
 
           for bundle in "$clap" "$vst3"; do
-            check "$bundle/runtimes/win-x64/native/nfd.dll"
+            native="$bundle/runtimes/$RID/native"
+            check "$native/nfd.$ext"
 
             if [ $plugin = NamCapturePlugin ]; then
-              check "$bundle"/runtimes/win-x64/native/{audiodecode-capi,audiodsp-capi,audiodsp-capi-avx2}.dll
+              check "$native/$lib"{audiodecode-capi,audiodsp-capi,audiodsp-capi-avx2}.$ext
             else
-              check "$bundle"/NeuralAudioCAPI{,-avx2}.dll
+              check "$bundle/$lib"NeuralAudioCAPI{,-avx2}.$ext
             fi
           done
         done
 
-        if find stage -name '*.so' -o -name '*.dylib' | grep .; then echo "other platforms' libraries"; exit 1; fi
+        if find $STAGE -regextype posix-extended -regex "$others" | grep .; then echo "other platforms' libraries"; exit 1; fi
+
+    - name: Linux glibc check
+      if: runner.os == 'Linux'
+      # Every native library runs with glibc 2.35, and NeuralAudio's has the C++ runtime linked in
+      run: |
+        while read -r file; do
+          max=$(objdump -T "$file" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+          if [ "$(printf '%s\n' "$max" 2.35 | sort -V | tail -1)" != "2.35" ]; then echo "$file needs glibc $max (> 2.35)"; exit 1; fi
+
+          echo "$file: ok (glibc $max)"
+        done < <(find $STAGE -type f \( -name '*.so' -o -name '*.clap' \))
+
+        for file in $STAGE/clap/NamABPlugin/libNeuralAudioCAPI*.so; do
+          if objdump -p "$file" | grep -E 'NEEDED.*(libstdc\+\+|libgcc_s)'; then echo "$file: dynamic C++ runtime"; exit 1; fi
+        done
 
     # The licenses of the NuGet packages with their own (a new one is added here), and NeuralAudio's. NamTrainerShared, from
     # nam-cpu-trainer, has the same license as this (LICENSE).
@@ -132,8 +184,8 @@ jobs:
         package_notices() {
           local dir
           dir=$(ls -d ~/.nuget/packages/$1/*/ | sort -V | tail -1)
-          mkdir -p stage/licenses/$2
-          cp "${dir}LICENSE" "${dir}THIRD-PARTY-NOTICES.txt" stage/licenses/$2/
+          mkdir -p $STAGE/licenses/$2
+          cp "${dir}LICENSE" "${dir}THIRD-PARTY-NOTICES.txt" $STAGE/licenses/$2/
         }
 
         package_notices audioplugsharp AudioPlugSharp
@@ -142,15 +194,34 @@ jobs:
         package_notices audiodsp AudioDsp
 
         neuralaudio=Dependencies/nam-cpu-trainer/deps/cpugrad/deps/NeuralAudio
-        mkdir -p stage/licenses/NeuralAudio
-        cp $neuralaudio/LICENSE $neuralaudio/THIRD-PARTY-NOTICES.txt stage/licenses/NeuralAudio/
+        mkdir -p $STAGE/licenses/NeuralAudio
+        cp $neuralaudio/LICENSE $neuralaudio/THIRD-PARTY-NOTICES.txt $STAGE/licenses/NeuralAudio/
 
-        ls stage/licenses
+        ls $STAGE/licenses
 
-    - name: Installer
+    # Extracts to a NamCapture folder
+    - name: Archive (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        mkdir -p packages
+        tar -czf "packages/NamCapture-$VERSION-linux-x64.tgz" --owner=0 --group=0 -C stage NamCapture
+
+        ls -l packages
+
+    # Without a folder of its own, as Windows makes one when extracting
+    - name: Archive (Windows)
+      if: runner.os == 'Windows'
       shell: pwsh
       run: |
-        & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\stage" "/DOutputDir=$PWD\packages" Packaging\NamCapture.iss
+        New-Item -ItemType Directory -Force packages | Out-Null
+        Compress-Archive -Path "$env:STAGE\*" -DestinationPath "packages\NamCapture-$env:VERSION-win-x64.zip"
+
+    # The same files as the zip's (Packaging/NamCapture.iss)
+    - name: Installer
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\stage\NamCapture" "/DOutputDir=$PWD\packages" Packaging\NamCapture.iss
         if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
 
         Get-ChildItem packages
@@ -158,8 +229,8 @@ jobs:
     - name: Upload
       uses: actions/upload-artifact@v7
       with:
-        name: installer
+        name: package-${{ matrix.rid }}
         path: packages/
         if-no-files-found: error
-        # A private repository's artifacts count toward the storage quota
+        # Only for trying them, and for the Release workflow: a release's own files don't expire
         retention-days: 2

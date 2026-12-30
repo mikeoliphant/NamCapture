@@ -4,6 +4,23 @@ A plugin (CLAP and VST3, Windows and Linux) for capturing a chain of plugins in 
 
 It's an early version. It needs [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer/releases/latest) installed. It can download NAM's standard (v3) training signal for you.
 
+# Getting it
+
+Downloads for Windows and Linux (x64) are in the [Releases](https://github.com/mikeoliphant/NamCapture/releases) section. Each has both plugins, **NAM Capture** and **NAM AB** (for comparing the model with the plugins by ear), as CLAP and VST3:
+
+- **Windows installer** (`NamCapture-<version>-setup.exe`): puts the plugins where DAWs look for them.
+- **Windows zip** (`NamCapture-<version>-win-x64.zip`): the same files, to copy yourself. Copy the folders in **clap** to **C:\Program Files\Common Files\CLAP**, or the ones in **vst3** to **C:\Program Files\Common Files\VST3**.
+- **Linux** (`NamCapture-<version>-linux-x64.tgz`): copy the folders in **clap** to **~/.clap**, or the ones in **vst3** to **~/.vst3**.
+
+Install both plugins from the same version. If they don't show up in your DAW, have it scan for new plugins.
+
+You also need:
+
+- The [.NET 10 runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) (x64). On Windows, it has to be the Desktop Runtime.
+- [nam-cpu-trainer](https://github.com/mikeoliphant/nam-cpu-trainer/releases/latest), v0.6.0 or later, to train the models. On Linux, it needs a newer system than the plugins do: glibc 2.39 or later (Ubuntu 24.04, for example), where the plugins need 2.35 (Ubuntu 22.04).
+
+The Windows installer offers to download these if it doesn't find them.
+
 # Capturing and training
 
 1. Put the plugins to capture on a track, then **NAM Capture** after them.

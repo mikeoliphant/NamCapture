@@ -1,14 +1,14 @@
 # SPDX-FileCopyrightText: 2026 Mike Oliphant <oliphant@nostatic.org>
 # SPDX-License-Identifier: GPL-3.0-only
 
-# Makes a release, by hand (Actions > Release > Run workflow): builds the Windows installer (package.yml) and creates a
-# draft GitHub release on the tag v<version>, with the installer attached and no notes. Unlike a workflow's artifacts, a
-# release's files don't expire, and don't count toward the storage quota.
+# Makes a release, by hand (Actions > Release > Run workflow): builds the downloads (package.yml) and creates a draft
+# GitHub release on the tag v<version>, with them attached and no notes: the Windows installer and .zip, and the Linux
+# .tgz. Unlike a workflow's artifacts, a release's files don't expire.
 #
 # The version is NamCaptureVersion in Directory.Build.props: set it and commit it before running this. The tag input is
 # optional; if given, it must be v<version>. A version with a suffix (0.1.0-beta.1) makes a pre-release.
 #
-# The tag is made on the commit the workflow runs on, and pushed only once the installer is built, so a failed run leaves
+# The tag is made on the commit the workflow runs on, and pushed only once the downloads are built, so a failed run leaves
 # nothing behind. A tag that already has a release (a draft or published) is refused: delete a draft on GitHub to run
 # again, so its notes aren't lost to a rerun. A tag without one (left by a deleted draft) is reused, and moved to this
 # commit if it's on another, so an unreleased version can be rebuilt from newer commits.
@@ -105,7 +105,7 @@ jobs:
           echo "new_tag=$new_tag"
         } >> "$GITHUB_OUTPUT"
 
-  # The installer, of the commit checked
+  # The downloads, of the commit checked
   package:
     needs: check
     uses: ./.github/workflows/package.yml
@@ -128,11 +128,21 @@ jobs:
       with:
         fetch-depth: 0
 
-    - name: Download the installer
+    - name: Download the packages
       uses: actions/download-artifact@v8
       with:
-        name: installer
+        pattern: package-*
         path: packages
+        merge-multiple: true
+
+    # Before the tag is pushed
+    - name: Check the packages
+      run: |
+        ls -l packages
+
+        for file in setup.exe win-x64.zip linux-x64.tgz; do
+          [ -f "packages/NamCapture-$VERSION-$file" ] || { echo "missing NamCapture-$VERSION-$file"; exit 1; }
+        done
 
     - name: Push the tag
       if: needs.check.outputs.new_tag == 'true'
@@ -147,8 +157,5 @@ jobs:
         flags=()
         if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
 
-        installer="packages/NamCapture-$VERSION-setup.exe"
-        [ -f "$installer" ] || { echo "missing $installer"; ls packages; exit 1; }
-
-        gh release create "$TAG" "$installer" \
+        gh release create "$TAG" packages/* \
           --verify-tag --draft --title "NAM Capture $VERSION" --notes "" "${flags[@]}"

@@ -4,7 +4,7 @@ NAM Capture and NAM AB are licensed under the GNU General Public License v3 (see
 https://github.com/mikeoliphant/NamCapture. They include code from nam-cpu-trainer
 (https://github.com/mikeoliphant/nam-cpu-trainer), which has the same license and author.
 
-This file covers the other software in the two plugins, as the installer has them. nam-cpu-trainer itself and the .NET
+This file covers the other software in the two plugins, as the downloads have them. nam-cpu-trainer itself and the .NET
 runtime aren't included: they are installed separately, and have notices of their own.
 
 Kept by hand: when a dependency is added, removed or changes its license, update this file.
